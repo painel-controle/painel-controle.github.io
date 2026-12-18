@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leo's Assistant · Painel</title>
+<meta name="description" content="Painel do especialista: dados das pulseiras e relógios de cada cliente e montagem de treinos.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0D1114;--p1:#141A1F;--p2:#1A2228;--ln:#25303A;--ink:#E8EEF2;--mu:#8C9AA5;--rec:#5FD39A;--sl:#7AA7FF;--hr:#F2846F;--ef:#F4B45F;--st:#62CDBE;--warn:#F2C46D;--bad:#F08A73;--r:14px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum" 1;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--p2);border-radius:10px;padding:9px 14px;min-height:40px}
+button:hover{border-color:#3A4855}
+button.pri{background:var(--ink);color:#0D1114;border-color:var(--ink);font-weight:600}
+button.ghost{background:none;border-color:transparent;color:var(--mu)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--sl);outline-offset:2px}
+input,select,textarea{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:16px;width:100%}
+label{display:grid;gap:6px;color:var(--mu);font-size:13px}
+.mu{color:var(--mu)}.sm{font-size:13px}.err{color:var(--bad);font-size:14px;min-height:20px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#auth{min-height:100vh;display:grid;place-items:center;padding:24px}
+.authbox{width:min(420px,100%);display:grid;gap:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.dot{width:34px;height:34px;border-radius:10px;background:conic-gradient(from 200deg,var(--rec),var(--sl),var(--hr),var(--ef),var(--rec))}
+.authbox h1{font-size:30px}
+.authcard{background:var(--p1);border:1px solid var(--ln);border-radius:var(--r);padding:22px;display:grid;gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+</style>
+<section id="auth" class="hide">
+  <div class="authbox">
+    <div class="brand"><div class="dot"></div><div><h1>Painel do especialista</h1><div class="mu sm">Leo's Assistant</div></div></div>
+    <form id="fLogin" class="authcard">
+      <h2 id="authTitle">Entrar</h2>
+      <label id="lNome" class="hide">Nome<input id="aNome" autocomplete="name"></label>
+      <label>E-mail<input id="aEmail" type="email" autocomplete="email" required></label>
+      <label id="lSenha">Senha<input id="aSenha" type="password" autocomplete="current-password" minlength="6"></label>
+      <div id="aErr" class="err" role="status"></div>
+      <button class="pri" id="aGo" type="submit">Entrar</button>
+      <div class="row sm"><button type="button" class="ghost" id="aModo">Criar conta de especialista</button><button type="button" class="ghost" id="aEsqueci">Esqueci a senha</button></div>
+    </form>
+    <form id="fNova" class="authcard hide">
+      <h2>Nova senha</h2>
+      <label>Nova senha<input id="nSenha" type="password" autocomplete="new-password" minlength="6" required></label>
+      <div id="nErr" class="err" role="status"></div>
+      <button class="pri" type="submit">Salvar senha</button>
+    </form>
+    <p class="mu sm">Clientes usam o app no celular. Este painel é para o especialista e o administrador.</p>
+  </div>
+</section>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(13,17,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.hd{max-width:1320px;margin:auto;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hd .brand h1{font-size:17px}.hd .dot{width:26px;height:26px;border-radius:8px}
+.tabs{display:flex;gap:4px;background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:4px}
+.tabs button{border:0;background:none;color:var(--mu);min-height:36px;padding:6px 14px}
+.tabs button[aria-selected=true]{background:var(--p2);color:var(--ink)}
+.me{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
+@media(max-width:600px){.hd{gap:10px}.me{margin-left:0;width:100%;justify-content:space-between}}
+.pill{border:1px solid var(--ln);border-radius:99px;padding:2px 10px;color:var(--mu);font-size:12px}
+main{max-width:1320px;margin:auto;padding:20px}
+</style>
+<div id="app" class="hide">
+<header><div class="hd">
+  <div class="brand"><div class="dot"></div><h1>Painel</h1></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tClientes" aria-selected="true">Clientes</button>
+    <button role="tab" id="tPessoas" aria-selected="false" class="hide">Pessoas e papéis</button>
+  </nav>
+  <div class="me"><span id="meNome"></span><span id="mePapel" class="pill"></span><button class="ghost" id="bSair">Sair</button></div>
+</div></header>
+<main>
+
+<style>
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.list{display:grid;gap:8px;position:sticky;top:76px}
+@media(max-width:900px){.list{position:static}}
+.list input{margin-bottom:4px}
+.cli{display:grid;gap:6px;text-align:left;background:var(--p1);border:1px solid var(--ln);border-radius:var(--r);padding:12px 14px;width:100%}
+.cli[aria-current=true]{border-color:var(--sl);background:var(--p2)}
+.cli .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cli b{font-weight:600}
+.mini{display:flex;gap:12px;font-size:13px;color:var(--mu);flex-wrap:wrap}
+.mini span b{color:var(--ink);font-weight:600}
+.flags{display:flex;gap:6px;flex-wrap:wrap}
+.flag{font-size:12px;border-radius:99px;padding:2px 9px;background:rgba(242,196,109,.12);color:var(--warn)}
+.flag.bad{background:rgba(240,138,115,.13);color:var(--bad)}
+.flag.ok{background:rgba(95,211,154,.12);color:var(--rec)}
+.empty{background:var(--p1);border:1px dashed var(--ln);border-radius:var(--r);padding:28px;color:var(--mu);text-align:center}
+</style>
+<section id="vClientes">
+  <div class="grid">
+    <aside class="list" aria-label="Clientes">
+      <input id="busca" type="search" placeholder="Buscar cliente">
+      <div id="lista"></div>
+    </aside>
+    <div id="detalhe"></div>
+  </div>
+</section>
+
+<style>
+.dhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.dhead h2{font-size:32px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctrl select{width:auto}
+.seg{display:flex;background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--mu);min-height:34px;padding:4px 12px}
+.seg button[aria-pressed=true]{background:var(--p2);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--p1);border:1px solid var(--ln);border-radius:var(--r);padding:14px 16px}
+.kpi .l{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:6px}
+.kpi .l i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.kpi .v{font-size:28px;font-weight:700;margin-top:4px;line-height:1.1}
+.kpi .v small{font-size:13px;font-weight:500;color:var(--mu);margin-left:4px}
+.kpi .s{font-size:12px;color:var(--mu);margin-top:2px}
+.up{color:var(--rec)}.down{color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-bottom:16px;align-items:start}
+.card{background:var(--p1);border:1px solid var(--ln);border-radius:var(--r);padding:16px}
+.card h3{font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h3 span{font-size:12px;color:var(--mu);font-weight:400}
+.chart{width:100%;height:170px;display:block;margin-top:10px}
+.chart.tall{height:200px}
+.chart text{fill:var(--mu);font-size:11px}
+.zrow{display:grid;grid-template-columns:58px minmax(0,1fr) 60px;gap:10px;align-items:center;font-size:13px;margin-top:8px}
+.zbar{height:10px;border-radius:5px;background:var(--p2);overflow:hidden}.zbar i{display:block;height:100%;border-radius:5px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{color:var(--mu);font-weight:500;font-size:12px}
+.scroll{overflow-x:auto}
+</style>
+
+<style>
+.plans{display:grid;gap:10px;margin-top:10px}
+.plan{background:var(--p2);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.plan .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.plan p{margin:6px 0 0;white-space:pre-wrap}
+.done{color:var(--rec);font-size:12px}.todo{color:var(--mu);font-size:12px}
+.pform{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;margin-top:12px}
+.pform .full{grid-column:1/-1}
+@media(max-width:600px){.pform{grid-template-columns:minmax(0,1fr)}}
+details.raw summary{cursor:pointer;color:var(--mu);padding:6px 0}
+.rawgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-top:10px}
+.rawgrid .card{padding:12px 14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:13px;margin-top:6px}
+.kv span:nth-child(odd){color:var(--mu)}
+.kv span:nth-child(even){text-align:right;word-break:break-word}
+</style>
+
+<style>
+#vPessoas .card{max-width:1000px}
+#vPessoas select{min-width:150px}
+.ok{color:var(--rec);font-size:13px}
+</style>
+<section id="vPessoas" class="hide">
+  <div class="card">
+    <h3>Pessoas e papéis <span>só o administrador vê esta aba</span></h3>
+    <p class="mu sm">Quem cria conta no app entra como cliente. Aqui você define quem é especialista e qual especialista atende cada cliente.</p>
+    <div class="scroll"><table><thead><tr><th>Nome</th><th>Papel</th><th>Especialista que atende</th><th>Aparelho</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
+  </div>
+</section>
+
+<section id="vCliente" class="hide"><div class="empty" id="msgCliente"></div></section>
+</main>
+</div>
+
+<div id="boot" style="min-height:100vh;display:grid;place-items:center;color:var(--mu)">Carregando…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+{
+const URL_ = 'https://txbujlvoxasykkhhcrnl.supabase.co';
+const KEY = 'sb_publishable_2VlAWd86O7YTN9ttfalRkA_I5Ayf0M1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v) => (v == null || v === '' || isNaN(+v) ? null : +v);
+const f0 = (v) => (v == null ? '—' : Math.round(v).toLocaleString('pt-BR'));
+const f1 = (v) => (v == null ? '—' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const hm = (min) => (min == null ? '—' : `${Math.floor(min / 60)}h${String(Math.round(min % 60)).padStart(2, '0')}`);
+const pad = (n) => String(n).padStart(2, '0');
+const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dayStr(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return dayStr(new Date(y, m - 1, d + n)); };
+const br = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—');
+const brFull = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—');
+const clock = (ts) => { if (!ts) return '—'; const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const PAPEL = { admin: 'Administrador', especialista: 'Especialista', cliente: 'Cliente' };
+const C = { rec: '#5FD39A', sl: '#7AA7FF', hr: '#F2846F', ef: '#F4B45F', st: '#62CDBE', mu: '#8C9AA5', ln: '#25303A', deep: '#4C7DD8', light: '#9DBDF2', rem: '#62CDBE', wake: '#F2B66D' };
+
+if (!window.supabase) { $('boot').textContent = 'Não foi possível carregar. Verifique a internet e recarregue a página.'; throw new Error('supabase-js não carregou'); }
+const db = window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+
+const S = { me: null, pessoas: [], dados: {}, sel: null, dia: null, periodo: 14, aba: 'clientes', busca: '' };
+
+// ── autenticação ────────────────────────────────────────
+let modo = 'entrar';
+function mostrar(id) { for (const x of ['boot', 'auth', 'app']) $(x).classList.toggle('hide', x !== id); }
+function setModo(m) {
+  modo = m; $('aErr').textContent = '';
+  $('authTitle').textContent = m === 'criar' ? 'Criar conta de especialista' : m === 'esqueci' ? 'Recuperar a senha' : 'Entrar';
+  $('lNome').classList.toggle('hide', m !== 'criar');
+  $('lSenha').classList.toggle('hide', m === 'esqueci');
+  $('aGo').textContent = m === 'criar' ? 'Criar conta' : m === 'esqueci' ? 'Enviar link por e-mail' : 'Entrar';
+  $('aModo').textContent = m === 'entrar' ? 'Criar conta de especialista' : 'Já tenho conta';
+  $('aEsqueci').classList.toggle('hide', m !== 'entrar');
+  $('aSenha').autocomplete = m === 'criar' ? 'new-password' : 'current-password';
+}
+const traduz = (m = '') => {
+  const s = m.toLowerCase();
+  if (s.includes('invalid login')) return 'E-mail ou senha incorretos.';
+  if (s.includes('not confirmed')) return 'Confirme o seu e-mail antes de entrar (veja a caixa de entrada e o spam).';
+  if (s.includes('already registered')) return 'Esse e-mail já tem conta. Use "Entrar".';
+  if (s.includes('rate limit')) return 'Muitas tentativas. Espere alguns minutos.';
+  if (s.includes('password')) return 'A senha precisa ter pelo menos 6 caracteres.';
+  return m;
+};
+$('aModo').onclick = () => setModo(modo === 'entrar' ? 'criar' : 'entrar');
+$('aEsqueci').onclick = () => setModo('esqueci');
+$('fLogin').onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $('aEmail').value.trim(), senha = $('aSenha').value, err = $('aErr');
+  err.textContent = ''; $('aGo').disabled = true;
+  try {
+    const volta = location.origin + location.pathname;
+    if (modo === 'esqueci') {
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: volta });
+      err.textContent = error ? traduz(error.message) : 'Se o e-mail tiver conta, chega um link para criar uma senha nova.';
+    } else if (modo === 'criar') {
+      const nome = $('aNome').value.trim();
+      if (!nome) { err.textContent = 'Preencha o seu nome.'; return; }
+      const { data, error } = await db.auth.signUp({ email, password: senha, options: { data: { nome }, emailRedirectTo: volta } });
+      if (error) err.textContent = traduz(error.message);
+      else if (!data.session) err.textContent = 'Enviamos um e-mail de confirmação. Toque no link e depois entre aqui. O administrador libera o seu acesso de especialista.';
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password: senha });
+      if (error) err.textContent = traduz(error.message);
+    }
+  } finally { $('aGo').disabled = false; }
+};
+$('fNova').onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await db.auth.updateUser({ password: $('nSenha').value });
+  $('nErr').textContent = error ? traduz(error.message) : '';
+  if (!error) { $('fNova').classList.add('hide'); $('fLogin').classList.remove('hide'); carregar(); }
+};
+$('bSair').onclick = async () => { await db.auth.signOut(); };
+
+let carregando = false;
+db.auth.onAuthStateChange((ev, sess) => {
+  if (ev === 'PASSWORD_RECOVERY') { mostrar('auth'); $('fLogin').classList.add('hide'); $('fNova').classList.remove('hide'); return; }
+  if (!sess) { S.me = null; mostrar('auth'); setModo('entrar'); return; }
+  if (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION' || ev === 'USER_UPDATED') setTimeout(carregar, 0);
+});
+
+async function carregar() {
+  if (carregando) return; carregando = true;
+  try {
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) { mostrar('auth'); return; }
+    const { data: me, error } = await db.from('perfis').select('*').eq('id', user.id).maybeSingle();
+    if (error || !me) { mostrar('auth'); $('aErr').textContent = 'Não consegui carregar a sua conta: ' + (error?.message || 'perfil não encontrado'); return; }
+    S.me = me;
+    $('meNome').textContent = me.nome || user.email;
+    $('mePapel').textContent = PAPEL[me.papel] || me.papel;
+    $('tPessoas').classList.toggle('hide', me.papel !== 'admin');
+    mostrar('app');
+    if (me.papel === 'cliente') {
+      for (const v of ['vClientes', 'vPessoas']) $(v).classList.add('hide');
+      $('vCliente').classList.remove('hide');
+      $('msgCliente').innerHTML = 'Sua conta é de <b>cliente</b>. Os seus dados e treinos ficam no app do celular.<br>Se você é especialista, peça ao administrador para liberar o seu acesso.';
+      return;
+    }
+    $('vCliente').classList.add('hide');
+    await carregarDados();
+    aba(S.aba);
+  } finally { carregando = false; }
+}
+
+// ── dados ──────────────────────────────────────────────
+const CAMPOS = {
+  sono: 'total:dados->total_asleep_min,eff:dados->efficiency,deep:dados->deep_min,rem:dados->rem_min,light:dados->light_min,awake:dados->awake_min,onset:dados->onset_ts,wake:dados->wake_ts,inbed:dados->in_bed_min',
+  hrv: 'rmssd:dados->rmssd,base:dados->baseline',
+  coracao: 'rhr:dados->resting_hr,avg:dados->avg_hr,max:dados->max_hr',
+  esforco: 'strain:dados->strain,steps:dados->steps,kcal:dados->calories_total,load:dados->training_load,zones:dados->zones',
+  estresse: 'score:dados->stress->score,level:dados->stress->level',
+  respiracao: 'resp:dados->resp->value',
+  resumo: 'rec:dados->readiness,teste:dados->teste',
+  passos: 'total:dados->total',
+};
+async function carregarDados() {
+  const desde = addDays(today(), -60);
+  const [{ data: pessoas, error: e1 }, ...res] = await Promise.all([
+    db.from('perfis').select('*').order('nome'),
+    ...Object.entries(CAMPOS).map(([tipo, sel]) => db.from('dados_dia').select(`usuario_id,dia,atualizado_em,${sel}`).eq('tipo', tipo).gte('dia', desde).limit(10000)),
+  ]);
+  if (e1) throw e1;
+  S.pessoas = pessoas || [];
+  S.dados = {};
+  Object.keys(CAMPOS).forEach((tipo, i) => {
+    for (const r of res[i].data || []) {
+      const u = (S.dados[r.usuario_id] ??= {});
+      const d = (u[r.dia] ??= {});
+      d[tipo] = r;
+      if (!d.at || r.atualizado_em > d.at) d.at = r.atualizado_em;
+    }
+  });
+}
+const clientes = () => S.pessoas.filter((p) => p.papel === 'cliente');
+const dias = (uid) => Object.keys(S.dados[uid] || {}).sort();
+const ultimoDia = (uid) => dias(uid).at(-1) || null;
+const val = (uid, dia, tipo, k) => num(S.dados[uid]?.[dia]?.[tipo]?.[k]);
+function alertas(uid) {
+  const d = ultimoDia(uid), out = [];
+  if (!d) return [{ t: 'Sem dados ainda', c: 'bad' }];
+  const atraso = Math.round((new Date(today()) - new Date(d)) / 864e5);
+  if (atraso >= 2) out.push({ t: `Sem dados desde ${br(d)}`, c: 'bad' });
+  const h = val(uid, d, 'hrv', 'rmssd'), b = val(uid, d, 'hrv', 'base');
+  if (h != null && b && h < b * 0.85) out.push({ t: `HRV ${Math.round((1 - h / b) * 100)}% abaixo do normal`, c: 'bad' });
+  const s = val(uid, d, 'sono', 'total');
+  if (s != null && s < 360) out.push({ t: `Dormiu ${hm(s)}`, c: '' });
+  const e = val(uid, d, 'esforco', 'strain');
+  if (e != null && e >= 14) out.push({ t: `Esforço alto (${f1(e)})`, c: '' });
+  if (!out.length) out.push({ t: 'Tudo dentro do normal', c: 'ok' });
+  return out;
+}
+
+// ── abas ───────────────────────────────────────────────
+function aba(a) {
+  S.aba = a;
+  $('tClientes').setAttribute('aria-selected', a === 'clientes');
+  $('tPessoas').setAttribute('aria-selected', a === 'pessoas');
+  $('vClientes').classList.toggle('hide', a !== 'clientes');
+  $('vPessoas').classList.toggle('hide', a !== 'pessoas');
+  if (a === 'clientes') renderLista(); else renderPessoas();
+}
+$('tClientes').onclick = () => aba('clientes');
+$('tPessoas').onclick = () => aba('pessoas');
+$('busca').oninput = (e) => { S.busca = e.target.value.toLowerCase(); renderLista(); };
+
+// ── lista de clientes ──────────────────────────────────
+function renderLista() {
+  const cs = clientes().filter((c) => (c.nome || '').toLowerCase().includes(S.busca));
+  if (!cs.length) {
+    $('lista').innerHTML = `<div class="empty">${clientes().length ? 'Nenhum cliente com esse nome.' : S.me.papel === 'admin' ? 'Nenhum cliente ainda. Quem cria conta no app aparece aqui.' : 'Nenhum cliente ligado a você ainda. O administrador faz essa ligação.'}</div>`;
+    $('detalhe').innerHTML = '';
+    return;
+  }
+  if (!S.sel || !cs.some((c) => c.id === S.sel)) S.sel = cs[0].id;
+  $('lista').innerHTML = cs.map((c) => {
+    const d = ultimoDia(c.id);
+    const teste = d && S.dados[c.id][d].resumo?.teste ? ' · dados de teste' : '';
+    return `<button class="cli" data-id="${esc(c.id)}" aria-current="${c.id === S.sel}">
+      <div class="top"><b>${esc(c.nome || 'Sem nome')}</b><span class="mu sm">${esc(c.dispositivo || '')}</span></div>
+      <div class="mini"><span>Sono <b>${hm(val(c.id, d, 'sono', 'total'))}</b></span><span>HRV <b>${f0(val(c.id, d, 'hrv', 'rmssd'))}</b></span><span>Esforço <b>${f1(val(c.id, d, 'esforco', 'strain'))}</b></span></div>
+      <div class="flags">${alertas(c.id).map((a) => `<span class="flag ${a.c}">${esc(a.t)}</span>`).join('')}</div>
+      <div class="mu sm">${d ? 'Último dia: ' + br(d) + teste : ''}</div>
+    </button>`;
+  }).join('');
+  for (const b of $('lista').querySelectorAll('.cli')) b.onclick = () => { S.sel = b.dataset.id; S.dia = null; renderLista(); };
+  renderDetalhe();
+}
+
+// ── detalhe do cliente ─────────────────────────────────
+function renderDetalhe() {
+  const c = S.pessoas.find((p) => p.id === S.sel);
+  if (!c) return;
+  const ds = dias(c.id);
+  if (!S.dia || !ds.includes(S.dia)) S.dia = ds.at(-1) || null;
+  const esp = S.pessoas.find((p) => p.id === c.especialista_id);
+  const el = $('detalhe');
+  el.innerHTML = `
+    <div class="dhead">
+      <div><div class="mu sm">${esc(PAPEL.cliente)}${esp ? ' · atendido por ' + esc(esp.nome) : ''}${c.dispositivo ? ' · ' + esc(c.dispositivo) : ''}</div><h2>${esc(c.nome || 'Sem nome')}</h2></div>
+      <div class="ctrl">
+        <div class="seg" role="group" aria-label="Período">${[7, 14, 30].map((p) => `<button data-p="${p}" aria-pressed="${S.periodo === p}">${p} dias</button>`).join('')}</div>
+        ${ds.length ? `<select id="selDia" aria-label="Dia">${ds.slice().reverse().map((d) => `<option value="${d}" ${d === S.dia ? 'selected' : ''}>${brFull(d)}</option>`).join('')}</select>` : ''}
+      </div>
+    </div>
+    ${ds.length ? '' : '<div class="empty">Essa pessoa ainda não enviou dados. Eles chegam sozinhos quando o app dela sincroniza com a pulseira ou o relógio.</div>'}
+    <div id="kpis" class="kpis"></div>
+    <div class="cards" id="tendencias"></div>
+    <div class="cards" id="diaCards"></div>
+    <div class="card" id="treinos"><h3>Treinos <span>o cliente vê no app</span></h3><div class="plans" id="planos"><div class="mu sm">Carregando…</div></div>
+      <form class="pform" id="fPlano">
+        <label>Dia<input type="date" id="pDia" required></label>
+        <label>Título<input id="pTit" placeholder="Ex.: Corrida leve 30 min" required></label>
+        <label class="full">Treino<textarea id="pTxt" rows="4" placeholder="Descreva o treino: aquecimento, séries, intensidade…"></textarea></label>
+        <label class="full">Observação (opcional)<input id="pObs" placeholder="Ex.: HRV baixo, pegue leve"></label>
+        <div class="full row"><button class="pri" type="submit">Enviar treino</button><span id="pMsg" class="sm"></span></div>
+      </form>
+    </div>
+    <details class="raw card" id="raw" style="margin-top:12px"><summary>Todos os dados do dia (como a pulseira mandou)</summary><div id="rawBody" class="rawgrid"></div></details>`;
+  for (const b of el.querySelectorAll('.seg button')) b.onclick = () => { S.periodo = +b.dataset.p; renderDetalhe(); };
+  const sd = $('selDia'); if (sd) sd.onchange = () => { S.dia = sd.value; renderDetalhe(); };
+  $('pDia').value = addDays(today(), 1);
+  $('fPlano').onsubmit = (e) => { e.preventDefault(); salvarPlano(c.id); };
+  $('raw').ontoggle = () => { if ($('raw').open) carregarRaw(c.id, S.dia); };
+  if (ds.length) { renderKpis(c.id); renderTendencias(c.id); carregarDia(c.id, S.dia); }
+  carregarPlanos(c.id);
+}
+
+function renderKpis(uid) {
+  const d = S.dia, ant = ultimoAntes(uid, d);
+  const delta = (a, b, inv) => {
+    if (a == null || b == null || !b) return '';
+    const p = Math.round(((a - b) / b) * 100); if (!p) return '<span class="mu">igual ao dia anterior</span>';
+    const bom = inv ? p < 0 : p > 0;
+    return `<span class="${bom ? 'up' : 'down'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span> vs. dia anterior`;
+  };
+  const rec = val(uid, d, 'resumo', 'rec');
+  const h = val(uid, d, 'hrv', 'rmssd'), hb = val(uid, d, 'hrv', 'base');
+  const sono = val(uid, d, 'sono', 'total'), eff = val(uid, d, 'sono', 'eff');
+  const k = [
+    { c: C.rec, l: 'Recuperação', v: rec == null ? 'aprendendo' : `${Math.round(rec)}<small>%</small>`, s: rec == null ? 'aparece com 14 noites' : '' },
+    { c: C.sl, l: 'Sono', v: hm(sono), s: eff != null ? `eficiência ${Math.round(eff * 100)}% · ${clock(val(uid, d, 'sono', 'onset'))}–${clock(val(uid, d, 'sono', 'wake'))}` : '' },
+    { c: C.rec, l: 'HRV', v: `${f0(h)}<small>ms</small>`, s: hb ? `normal dele: ${f0(hb)} ms` : delta(h, val(uid, ant, 'hrv', 'rmssd')) },
+    { c: C.hr, l: 'FC de repouso', v: `${f0(val(uid, d, 'coracao', 'rhr'))}<small>bpm</small>`, s: delta(val(uid, d, 'coracao', 'rhr'), val(uid, ant, 'coracao', 'rhr'), true) },
+    { c: C.ef, l: 'Esforço', v: `${f1(val(uid, d, 'esforco', 'strain'))}<small>de 21</small>`, s: `${f0(val(uid, d, 'esforco', 'kcal'))} kcal no dia` },
+    { c: C.ef, l: 'Passos', v: f0(val(uid, d, 'esforco', 'steps') ?? val(uid, d, 'passos', 'total')), s: '' },
+    { c: C.st, l: 'Estresse', v: f0(val(uid, d, 'estresse', 'score')), s: ({ low: 'baixo', medium: 'médio', high: 'alto' })[S.dados[uid]?.[d]?.estresse?.level] || '' },
+    { c: C.st, l: 'Respiração no sono', v: `${f1(val(uid, d, 'respiracao', 'resp'))}<small>/min</small>`, s: '' },
+  ];
+  $('kpis').innerHTML = k.map((x) => `<div class="kpi"><div class="l"><i style="background:${x.c}"></i>${x.l}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join('');
+}
+function ultimoAntes(uid, d) { const ds = dias(uid).filter((x) => x < d); return ds.at(-1) || null; }
+
+function janela(uid) {
+  const fim = S.dia || today(), out = [];
+  for (let i = S.periodo - 1; i >= 0; i--) out.push(addDays(fim, -i));
+  return out;
+}
+function renderTendencias(uid) {
+  const js = janela(uid);
+  $('tendencias').innerHTML = `
+    <div class="card"><h3>Sono <span>horas por noite</span></h3><svg class="chart" id="gSono"></svg>
+      <div class="legend"><span><i style="background:${C.deep}"></i>Profundo</span><span><i style="background:${C.rem}"></i>REM</span><span><i style="background:${C.light}"></i>Leve</span><span><i style="background:${C.wake}"></i>Acordado</span></div></div>
+    <div class="card"><h3>HRV <span>ms · linha tracejada = normal dele</span></h3><svg class="chart" id="gHrv"></svg></div>
+    <div class="card"><h3>FC de repouso <span>bpm</span></h3><svg class="chart" id="gRhr"></svg></div>
+    <div class="card"><h3>Esforço <span>0 a 21 por dia</span></h3><svg class="chart" id="gEsf"></svg></div>`;
+  desenhar($('gSono'), (w, h) => barras(w, h, js, js.map((d) => ['deep', 'rem', 'light', 'awake'].map((k) => (val(uid, d, 'sono', k) ?? 0) / 60)), [C.deep, C.rem, C.light, C.wake], (v) => `${f1(v)}h`));
+  desenhar($('gHrv'), (w, h) => linha(w, h, js, js.map((d) => val(uid, d, 'hrv', 'rmssd')), C.rec, js.map((d) => val(uid, d, 'hrv', 'base'))));
+  desenhar($('gRhr'), (w, h) => linha(w, h, js, js.map((d) => val(uid, d, 'coracao', 'rhr')), C.hr));
+  desenhar($('gEsf'), (w, h) => barras(w, h, js, js.map((d) => [val(uid, d, 'esforco', 'strain') ?? 0]), [C.ef], (v) => f1(v), 21));
+}
+
+// ── gráficos (SVG desenhado na largura real) ───────────
+const observ = new ResizeObserver((es) => { for (const e of es) e.target._draw?.(); });
+function desenhar(svg, fn) {
+  svg._draw = () => { const w = svg.clientWidth, h = svg.clientHeight; if (!w) return; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = fn(w, h); };
+  observ.observe(svg); svg._draw();
+}
+const M = { l: 34, r: 8, t: 10, b: 22 };
+function eixoY(w, h, max, fmt) {
+  let s = '';
+  for (const f of [0, 0.5, 1]) { const y = M.t + (h - M.t - M.b) * (1 - f); s += `<line x1="${M.l}" x2="${w - M.r}" y1="${y}" y2="${y}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${fmt(max * f)}</text>`; }
+  return s;
+}
+function eixoX(w, h, js) {
+  const n = js.length, passo = Math.ceil(n / Math.max(2, Math.floor((w - M.l) / 54)));
+  return js.map((d, i) => (i % passo ? '' : `<text x="${M.l + (w - M.l - M.r) * (i + 0.5) / n}" y="${h - 6}" text-anchor="middle">${br(d)}</text>`)).join('');
+}
+function barras(w, h, js, valores, cores, fmt, maxFixo) {
+  const tot = valores.map((v) => v.reduce((a, b) => a + b, 0));
+  const max = maxFixo || Math.max(1, ...tot) * 1.1;
+  const n = js.length, bw = (w - M.l - M.r) / n, ih = h - M.t - M.b;
+  let s = eixoY(w, h, max, fmt);
+  valores.forEach((v, i) => {
+    let y = M.t + ih;
+    v.forEach((x, k) => { const bh = (x / max) * ih; if (bh > 0) { y -= bh; s += `<rect x="${M.l + i * bw + bw * 0.18}" y="${y}" width="${bw * 0.64}" height="${bh}" rx="2" fill="${cores[k]}"${js[i] === S.dia ? '' : ' opacity=".72"'}><title>${br(js[i])}: ${fmt(x)}</title></rect>`; } });
+  });
+  return s + eixoX(w, h, js);
+}
+function linha(w, h, js, vals, cor, base) {
+  const todos = [...vals, ...(base || [])].filter((v) => v != null);
+  if (!todos.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem dados no período</text>`;
+  let mn = Math.min(...todos), mx = Math.max(...todos); const pad_ = (mx - mn) * 0.2 || 5; mn = Math.max(0, mn - pad_); mx += pad_;
+  const n = js.length, ih = h - M.t - M.b, X = (i) => M.l + (w - M.l - M.r) * (i + 0.5) / n, Y = (v) => M.t + ih * (1 - (v - mn) / (mx - mn));
+  let s = '';
+  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f, y = Y(v); s += `<line x1="${M.l}" x2="${w - M.r}" y1="${y}" y2="${y}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${f0(v)}</text>`; }
+  const caminho = (arr) => { let p = '', on = false; arr.forEach((v, i) => { if (v == null) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; on = true; }); return p; };
+  if (base) s += `<path d="${caminho(base)}" fill="none" stroke="${C.mu}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  s += `<path d="${caminho(vals)}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  vals.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="${js[i] === S.dia ? 4.5 : 2.6}" fill="${cor}"><title>${br(js[i])}: ${f0(v)}</title></circle>`; });
+  return s + eixoX(w, h, js);
+}
+
+// ── o dia escolhido: FC ao longo do dia, fases do sono, zonas, atividades ──
+async function carregarDia(uid, dia) {
+  $('diaCards').innerHTML = `<div class="card"><h3>Frequência cardíaca em ${br(dia)}</h3><svg class="chart tall" id="gFc"></svg></div>
+    <div class="card"><h3>Fases do sono <span>noite que terminou em ${br(dia)}</span></h3><svg class="chart" id="gHyp"></svg><div id="zonas"></div></div>
+    <div class="card" id="cAtiv"><h3>Atividades registradas</h3><div id="ativ" class="mu sm">Carregando…</div></div>`;
+  const { data, error } = await db.from('dados_dia').select('tipo,hr:dados->hr,hyp:dados->hypnogram,sessions:dados->sessions').eq('usuario_id', uid).eq('dia', dia).in('tipo', ['coracao', 'sono', 'linha_do_tempo']);
+  if (S.sel !== uid || S.dia !== dia) return;
+  if (error) { $('ativ').textContent = 'Erro: ' + error.message; return; }
+  const por = Object.fromEntries((data || []).map((r) => [r.tipo, r]));
+  const hr = (por.coracao?.hr || []).filter((p) => p && p.v > 0);
+  desenhar($('gFc'), (w, h) => fcDia(w, h, hr, dia));
+  const hyp = por.sono?.hyp || [];
+  desenhar($('gHyp'), (w, h) => hipnograma(w, h, hyp));
+  const z = S.dados[uid]?.[dia]?.esforco?.zones;
+  $('zonas').innerHTML = z ? `<h3 style="margin-top:14px">Minutos por zona de FC</h3>${['z1', 'z2', 'z3', 'z4', 'z5'].map((k, i) => { const m = num(z[k]) || 0, mx = Math.max(1, ...['z1', 'z2', 'z3', 'z4', 'z5'].map((q) => num(z[q]) || 0)); return `<div class="zrow"><span class="mu">Zona ${i + 1}</span><div class="zbar"><i style="width:${(m / mx) * 100}%;background:${[C.sl, C.st, C.rec, C.ef, C.hr][i]}"></i></div><span>${f0(m)} min</span></div>`; }).join('')}` : '';
+  const ss = (por.linha_do_tempo?.sessions || []).filter((s) => s && typeof s === 'object');
+  $('ativ').innerHTML = ss.length ? `<div class="scroll"><table><thead><tr><th>Atividade</th><th>Início</th><th>Duração</th><th>FC média / máx</th><th>Esforço</th><th>kcal</th></tr></thead><tbody>${ss.map((s) => {
+    const ini = num(s.start_ts ?? s.ts ?? s.start), fim = num(s.end_ts ?? s.end), dur = ini && fim ? (fim - ini) / 60 : null;
+    return `<tr><td>${esc(s.title || s.type || 'Atividade')}</td><td>${clock(ini)}</td><td>${dur ? hm(dur) : '—'}</td><td>${f0(num(s.avg_hr))} / ${f0(num(s.max_hr))}</td><td>${f1(num(s.strain))}</td><td>${f0(num(s.calories))}</td></tr>`;
+  }).join('')}</tbody></table></div>` : 'Nenhuma atividade registrada neste dia.';
+}
+function fcDia(w, h, hr, dia) {
+  if (!hr.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem frequência cardíaca neste dia</text>`;
+  const [y_, m_, d_] = dia.split('-').map(Number), t0 = new Date(y_, m_ - 1, d_).getTime() / 1000;
+  const vs = hr.map((p) => +p.v), mn = Math.max(30, Math.min(...vs) - 5), mx = Math.max(...vs) + 5, ih = h - M.t - M.b;
+  const X = (t) => M.l + (w - M.l - M.r) * Math.min(1, Math.max(0, (t - t0) / 86400)), Y = (v) => M.t + ih * (1 - (v - mn) / (mx - mn));
+  let s = '';
+  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f; s += `<line x1="${M.l}" x2="${w - M.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${f0(v)}</text>`; }
+  for (let hh = 0; hh <= 24; hh += 3) s += `<text x="${X(t0 + hh * 3600)}" y="${h - 6}" text-anchor="middle">${hh}h</text>`;
+  let p = '', prev = null;
+  for (const q of hr) { const t = +q.t; p += `${prev != null && t - prev > 900 ? 'M' : p ? 'L' : 'M'}${X(t).toFixed(1)},${Y(+q.v).toFixed(1)}`; prev = t; }
+  const mi = vs.indexOf(Math.max(...vs));
+  return s + `<path d="${p}" fill="none" stroke="${C.hr}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${X(+hr[mi].t)}" cy="${Y(vs[mi])}" r="4" fill="${C.hr}"><title>Máx ${vs[mi]} bpm às ${clock(+hr[mi].t)}</title></circle>`;
+}
+function hipnograma(w, h, hyp) {
+  if (!hyp.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem fases do sono nesta noite</text>`;
+  const ord = { wake: 0, awake: 0, rem: 1, light: 2, deep: 3 }, nomes = ['Acordado', 'REM', 'Leve', 'Profundo'], cores = [C.wake, C.rem, C.light, C.deep];
+  const t0 = +hyp[0].t, t1 = +hyp.at(-1).t + 300, L = 74, ih = h - M.t - M.b, rowH = ih / 4;
+  const X = (t) => L + (w - L - M.r) * (t - t0) / (t1 - t0);
+  let s = nomes.map((n, i) => `<text x="${L - 8}" y="${M.t + rowH * (i + 0.5) + 4}" text-anchor="end">${n}</text><line x1="${L}" x2="${w - M.r}" y1="${M.t + rowH * (i + 0.5)}" y2="${M.t + rowH * (i + 0.5)}" stroke="${C.ln}"/>`).join('');
+  hyp.forEach((q, i) => {
+    const k = ord[q.stage] ?? 2, a = +q.t, b = i < hyp.length - 1 ? +hyp[i + 1].t : t1;
+    s += `<rect x="${X(a)}" y="${M.t + rowH * k + rowH * 0.18}" width="${Math.max(1, X(b) - X(a))}" height="${rowH * 0.64}" rx="2" fill="${cores[k]}"/>`;
+  });
+  return s + `<text x="${L}" y="${h - 6}">${clock(t0)}</text><text x="${w - M.r}" y="${h - 6}" text-anchor="end">${clock(t1)}</text>`;
+}
+
+// ── dados completos (tudo que o app mandou, para não faltar nada) ──
+const NOMES_TIPO = { resumo: 'Resumo', sono: 'Sono', coracao: 'Coração', hrv: 'HRV', esforco: 'Esforço', estresse: 'Estresse', passos: 'Passos', respiracao: 'Respiração', linha_do_tempo: 'Linha do tempo', treinos_do_mes: 'Treinos do mês' };
+function fmtValor(v) {
+  if (v == null) return '—';
+  if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('pt-BR') : v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (Array.isArray(v)) return `${v.length} ${v.length === 1 ? 'item' : 'itens'}`;
+  if (typeof v === 'object') return Object.entries(v).filter(([, x]) => x == null || typeof x !== 'object').slice(0, 6).map(([k, x]) => `${k.replace(/_/g, ' ')}: ${fmtValor(x)}`).join(' · ') || `${Object.keys(v).length} campos`;
+  return String(v);
+}
+async function carregarRaw(uid, dia) {
+  $('rawBody').innerHTML = '<div class="mu sm">Carregando…</div>';
+  const { data, error } = await db.from('dados_dia').select('tipo,dados').eq('usuario_id', uid).eq('dia', dia);
+  if (error) { $('rawBody').textContent = 'Erro: ' + error.message; return; }
+  $('rawBody').innerHTML = (data || []).map((r) => `<div class="card"><h3>${esc(NOMES_TIPO[r.tipo] || r.tipo)}</h3><div class="kv">${Object.entries(r.dados || {}).map(([k, v]) => `<span>${esc(k.replace(/_/g, ' '))}</span><span>${esc(fmtValor(v))}</span>`).join('')}</div></div>`).join('') || '<div class="mu sm">Nada neste dia.</div>';
+}
+
+// ── treinos ────────────────────────────────────────────
+async function carregarPlanos(uid) {
+  const { data, error } = await db.from('planos_treino').select('*').eq('cliente_id', uid).order('dia', { ascending: false }).limit(60);
+  if (S.sel !== uid) return;
+  const el = $('planos');
+  if (error) { el.textContent = 'Erro: ' + error.message; return; }
+  if (!data.length) { el.innerHTML = '<div class="mu sm">Nenhum treino ainda. Use o formulário abaixo.</div>'; return; }
+  el.innerHTML = data.map((p) => `<div class="plan"><div class="t"><b>${brFull(p.dia)} · ${esc(p.titulo)}</b><span class="row"><span class="${p.concluido ? 'done' : 'todo'}">${p.concluido ? 'Feito pelo cliente' : 'A fazer'}</span><button class="ghost sm" data-del="${esc(p.id)}">Apagar</button></span></div>${p.conteudo?.texto ? `<p>${esc(p.conteudo.texto)}</p>` : ''}${p.observacao ? `<p class="mu sm">${esc(p.observacao)}</p>` : ''}</div>`).join('');
+  for (const b of el.querySelectorAll('[data-del]')) b.onclick = async () => {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Confirmar apagar'; b.style.color = 'var(--bad)'; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Apagar'; b.style.color = ''; } }, 4000); return; }
+    const { error: e } = await db.from('planos_treino').delete().eq('id', b.dataset.del);
+    if (e) b.textContent = 'Erro'; else carregarPlanos(uid);
+  };
+}
+async function salvarPlano(uid) {
+  const msg = $('pMsg'), titulo = $('pTit').value.trim();
+  if (!titulo) { msg.textContent = 'Dê um título ao treino.'; return; }
+  msg.textContent = 'Enviando…';
+  const { error } = await db.from('planos_treino').insert({ cliente_id: uid, especialista_id: S.me.id, dia: $('pDia').value, titulo, conteudo: { texto: $('pTxt').value.trim() }, observacao: $('pObs').value.trim() || null });
+  if (error) { msg.innerHTML = `<span class="err">${esc(error.message)}</span>`; return; }
+  msg.innerHTML = '<span class="ok">Treino enviado. O cliente vê no app.</span>';
+  $('pTit').value = ''; $('pTxt').value = ''; $('pObs').value = '';
+  carregarPlanos(uid);
+}
+
+// ── pessoas e papéis (admin) ───────────────────────────
+function renderPessoas() {
+  const esps = S.pessoas.filter((p) => p.papel === 'especialista');
+  $('pessoas').innerHTML = S.pessoas.map((p) => `<tr data-id="${esc(p.id)}">
+    <td>${esc(p.nome || 'Sem nome')}${p.id === S.me.id ? ' <span class="pill">você</span>' : ''}</td>
+    <td><select class="sPapel" ${p.id === S.me.id ? 'disabled' : ''}>${Object.entries(PAPEL).map(([k, n]) => `<option value="${k}" ${p.papel === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+    <td><select class="sEsp" ${p.papel !== 'cliente' ? 'disabled' : ''}><option value="">Nenhum</option>${esps.map((e) => `<option value="${esc(e.id)}" ${p.especialista_id === e.id ? 'selected' : ''}>${esc(e.nome || 'Sem nome')}</option>`).join('')}</select></td>
+    <td class="mu">${esc(p.dispositivo || '—')}</td>
+    <td><button class="bSalvar" disabled>Salvar</button> <span class="ok msg"></span></td></tr>`).join('');
+  for (const tr of $('pessoas').querySelectorAll('tr')) {
+    const sp = tr.querySelector('.sPapel'), se = tr.querySelector('.sEsp'), bt = tr.querySelector('.bSalvar'), m = tr.querySelector('.msg');
+    const mudou = () => { bt.disabled = false; se.disabled = sp.value !== 'cliente'; m.textContent = ''; };
+    sp.onchange = mudou; se.onchange = mudou;
+    bt.onclick = async () => {
+      bt.disabled = true; m.textContent = 'Salvando…';
+      const { error } = await db.rpc('definir_papel', { usuario: tr.dataset.id, novo: sp.value, especialista: sp.value === 'cliente' && se.value ? se.value : null });
+      if (error) { m.textContent = ''; m.insertAdjacentHTML('beforeend', `<span class="err">${esc(error.message)}</span>`); bt.disabled = false; return; }
+      m.textContent = 'Salvo';
+      await carregarDados(); renderPessoas();
+    };
+  }
+}
+
+mostrar('boot');
+setModo('entrar');
+}
+</script>
+</body>
+</html>
