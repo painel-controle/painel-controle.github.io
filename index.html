@@ -166,11 +166,40 @@ details.raw summary{cursor:pointer;color:var(--mu);padding:6px 0}
 #vPessoas select{min-width:150px}
 .ok{color:var(--rec);font-size:13px}
 </style>
+<style>
+.subnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:4px;margin-bottom:16px;position:sticky;top:62px;z-index:4}
+.subnav::-webkit-scrollbar{display:none}
+.subnav button{border:0;background:none;color:var(--mu);min-height:36px;padding:6px 12px;white-space:nowrap;flex:none}
+.subnav button[aria-pressed=true]{background:var(--p2);color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.fact{background:var(--p2);border-radius:10px;padding:10px 12px}
+.fact .l{font-size:12px;color:var(--mu)}.fact .v{font-size:18px;font-weight:600;margin-top:2px}.fact .n{font-size:12px;color:var(--mu);margin-top:2px}
+.tree{display:grid;gap:6px;font-size:13px}
+.tree .kv{margin-top:0;max-width:680px}
+.tree .grp{border-left:2px solid var(--ln);padding-left:10px;margin-top:4px}
+.tree .gh{color:var(--ink);font-weight:600;font-size:13px;margin-top:6px}
+.chip{display:inline-block;font-size:11px;border-radius:99px;padding:1px 8px;background:var(--p2);color:var(--mu);margin-left:6px}
+.note{color:var(--mu);font-size:12px;margin-top:2px}
+.spark{width:120px;height:28px;vertical-align:middle}
+.mchart{width:100%;height:90px;display:block;margin:4px 0}
+.mchart text{fill:var(--mu);font-size:10px}
+.tbl{font-size:13px}.tbl td,.tbl th{padding:6px 8px;white-space:nowrap}
+.met{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}
+.met .m{background:var(--p2);border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.met .m .l{font-size:12px;color:var(--mu);overflow-wrap:anywhere}.met .m .v{font-size:18px;font-weight:600}
+.wrow{cursor:pointer}.wrow:hover td{background:var(--p2)}
+.wdet td{background:var(--p2)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tags span{background:var(--p2);border-radius:99px;padding:3px 10px;font-size:13px}
+.hint{color:var(--mu);font-size:13px;margin:6px 0 0}
+.sec h3+.sub{margin-top:2px}
+.bad-t{color:var(--bad)}.ok-t{color:var(--rec)}
+</style>
 <section id="vPessoas" class="hide">
   <div class="card">
     <h3>Pessoas e papéis <span>só o administrador vê esta aba</span></h3>
     <p class="mu sm">Quem cria conta no app entra como cliente. Aqui você define quem é especialista e qual especialista atende cada cliente.</p>
-    <div class="scroll"><table><thead><tr><th>Nome</th><th>Papel</th><th>Especialista que atende</th><th>Aparelho</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Nome</th><th>Papel</th><th>Especialista que atende</th><th>Aparelho</th><th>Compartilha</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
   </div>
 </section>
 
@@ -187,24 +216,148 @@ const URL_ = 'https://txbujlvoxasykkhhcrnl.supabase.co';
 const KEY = 'sb_publishable_2VlAWd86O7YTN9ttfalRkA_I5Ayf0M1';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = (v) => (v == null || v === '' || isNaN(+v) ? null : +v);
+const num = (v) => (v == null || v === '' || typeof v === 'boolean' || isNaN(+v) ? null : +v);
 const f0 = (v) => (v == null ? '—' : Math.round(v).toLocaleString('pt-BR'));
 const f1 = (v) => (v == null ? '—' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const f2 = (v) => (v == null ? '—' : (+v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
 const hm = (min) => (min == null ? '—' : `${Math.floor(min / 60)}h${String(Math.round(min % 60)).padStart(2, '0')}`);
+const pct = (v) => (v == null ? '—' : `${Math.round(v <= 1.0001 ? v * 100 : v)}%`);
 const pad = (n) => String(n).padStart(2, '0');
 const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => dayStr(new Date());
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return dayStr(new Date(y, m - 1, d + n)); };
 const br = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—');
 const brFull = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—');
-const clock = (ts) => { if (!ts) return '—'; const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const secs = (ts) => { ts = num(ts); return ts == null ? null : ts > 1e12 ? ts / 1000 : ts; };
+const clock = (ts) => { ts = secs(ts); if (!ts) return '—'; const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dataHora = (ts) => { ts = secs(ts); if (!ts) return '—'; const d = new Date(ts * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const PAPEL = { admin: 'Administrador', especialista: 'Especialista', cliente: 'Cliente' };
-const C = { rec: '#5FD39A', sl: '#7AA7FF', hr: '#F2846F', ef: '#F4B45F', st: '#62CDBE', mu: '#8C9AA5', ln: '#25303A', deep: '#4C7DD8', light: '#9DBDF2', rem: '#62CDBE', wake: '#F2B66D' };
+const C = { rec: '#5FD39A', sl: '#7AA7FF', hr: '#F2846F', ef: '#F4B45F', st: '#62CDBE', mu: '#8C9AA5', ln: '#25303A', deep: '#4C7DD8', light: '#9DBDF2', rem: '#62CDBE', wake: '#F2B66D', tmp: '#E59AC6' };
+const ZC = [C.sl, C.st, C.rec, C.ef, C.hr];
 
 if (!window.supabase) { $('boot').textContent = 'Não foi possível carregar. Verifique a internet e recarregue a página.'; throw new Error('supabase-js não carregou'); }
 const db = window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
-const S = { me: null, pessoas: [], dados: {}, sel: null, dia: null, periodo: 14, aba: 'clientes', busca: '' };
+const S = { me: null, pessoas: [], dados: {}, sel: null, dia: null, periodo: 14, aba: 'clientes', busca: '', secao: 'geral', det: null, snap: {}, treinos: {}, abertos: new Set() };
+
+// ── nomes em português dos campos que o app manda ───────
+const LBL = {
+  readiness: 'Recuperação', resting_hr: 'FC de repouso', avg_hr: 'FC média', max_hr: 'FC máxima', min_hr: 'FC mínima', hr: 'Frequência cardíaca', hrr: 'Recuperação da FC', hrr60: 'Recuperação da FC em 60 s',
+  hrv: 'HRV', rmssd: 'RMSSD', ln_rmssd: 'ln RMSSD', sdnn: 'SDNN', baseline: 'Normal da pessoa', baselines: 'Valores normais da pessoa', cv: 'Variação', lf_hf: 'LF/HF', sd1: 'SD1', sd2: 'SD2',
+  resp: 'Respiração', spo2: 'Oxigenação (SpO2)', skin_temp: 'Temperatura da pele', illness: 'Sinais de doença', recovery: 'Recuperação', irregular: 'Ritmo irregular', irregular_24h: 'Ritmo irregular (24 h)', brv: 'Variabilidade da respiração',
+  nocturnal: 'Coração durante a noite', dip_pct: 'Queda da FC à noite', elevated: 'FC elevada', nadir_ts: 'Menor FC da noite', day_hr_avg: 'FC média do dia', sleeping_hr_avg: 'FC média dormindo', sleeping_hr_min: 'FC mínima dormindo', vs_baseline_bpm: 'Diferença do normal (bpm)',
+  daytime_hrv: 'HRV durante o dia', mean_rmssd: 'RMSSD médio', n_buckets: 'Blocos', timeline: 'Ao longo do tempo', served_day: 'Dia servido',
+  strain: 'Esforço', calories: 'Calorias em atividade', calories_total: 'Calorias do dia', training_load: 'Carga de treino', load: 'Carga', zones: 'Minutos por zona', zone_min: 'Minutos por zona', zone_timeline: 'Zonas ao longo do dia', zone_lower_bpm: 'Início de cada zona (bpm)', max_hr_used: 'FC máxima usada', zone_max_hr: 'FC máxima das zonas', zone_source: 'Origem das zonas', curve: 'Curva do esforço',
+  steps: 'Passos', total: 'Total', strap: 'Pulseira', phone: 'Celular', day_total: 'Total do dia', day_source: 'Origem do total', spans: 'Trechos',
+  stress: 'Estresse', score: 'Pontuação', level: 'Nível', si: 'Índice de estresse', drivers: 'O que pesou', restlessness: 'Inquietação', restless_min: 'Minutos inquieto', movement_bouts: 'Movimentos', longest_still_min: 'Maior tempo parado',
+  total_asleep_min: 'Tempo dormindo', duration_min: 'Duração', in_bed_min: 'Tempo na cama', efficiency: 'Eficiência', deep_min: 'Profundo', rem_min: 'REM', light_min: 'Leve', nrem_min: 'Não REM', awake_min: 'Acordado', onset_ts: 'Dormiu', wake_ts: 'Acordou', hypnogram: 'Fases do sono', cycles: 'Ciclos', cycle_count: 'Número de ciclos', cycles_mean_min: 'Duração média do ciclo', cycle_series: 'Série dos ciclos', regularity: 'Regularidade', periods: 'Períodos de sono', is_main: 'Sono principal', has_sleep: 'Dormiu', stages: 'Fases', stages_confidence: 'Confiança das fases', stages_beta: 'Fases (teste)', sleep_source: 'Origem', restlessness_map: 'Mapa de inquietação', wrist_orientation: 'Posição do pulso', naps: 'Cochilos', nap_min: 'Minutos de cochilo', sleep_window: 'Janela de sono', charging: 'Carregando', advanced: 'Avançado',
+  cvhr: 'Variação da FC na respiração', disabled: 'Desligado', note: 'Observação', tier: 'Nível de certeza', confidence: 'Confiança', value: 'Valor', inputs_used: 'Dados usados', coverage: 'Cobertura', prsa_ac: 'Aceleração (PRSA)', prsa_dc: 'Desaceleração (PRSA)', hrv_freq: 'HRV (frequência)', hrv_time: 'HRV (tempo)', night_shape: 'Formato da noite', device_family: 'Aparelho', rmssd_sleep_session: 'RMSSD do sono',
+  sessions: 'Atividades', title: 'Título', type: 'Tipo', start_ts: 'Início', end_ts: 'Fim', source: 'Origem', status: 'Situação', private: 'Particular', vo2max_estimate: 'VO2 máx estimado', events: 'Eventos', activity: 'Movimento', idle: 'Parado', highs: 'Destaques', date: 'Data', day_start: 'Início do dia', sleep: 'Sono',
+  workouts: 'Treinos', summary: 'Resumo', count: 'Quantidade', total_min: 'Minutos', total_calories: 'Calorias',
+  start: 'Início', end: 'Fim', at_ts: 'Horário', refeicao: 'Refeição', alimento: 'Alimento', quantidade: 'Quantidade', kcal: 'kcal', proteina_g: 'Proteína (g)', carbo_g: 'Carboidrato (g)', gordura_g: 'Gordura (g)', fibra_g: 'Fibra (g)', acucar_g: 'Açúcar (g)', sodio_mg: 'Sódio (mg)',
+  remedio: 'Remédio', horario: 'Horário', tomou: 'Tomou', dose: 'Dose', nota: 'Nota', nome: 'Nome', tipo: 'Tipo', ativo: 'Ativo', horarios: 'Horários', exame: 'Exame', referencia: 'Referência', situacao: 'Situação', categoria: 'Categoria', registro: 'Registro', valor: 'Valor', data: 'Data',
+  exercicio: 'Exercício', serie: 'Série', reps: 'Repetições', carga_kg: 'Carga (kg)', rpe: 'RPE', isometria_s: 'Isometria (s)', descanso_s: 'Descanso (s)', km: 'Km', metros: 'Metros', segundos: 'Tempo (s)', fc_media: 'FC média',
+  awakenings: 'Despertares', vo2max: 'VO2 máx', sleep_min: 'Sono', skin_temp_delta: 'Temperatura da pele (diferença)', trimp: 'TRIMP', sol_min: 'Tempo para pegar no sono', longest_sleep_min: 'Maior trecho de sono', unobserved_min: 'Minutos sem leitura', irregular_rhythm_flag: 'Ritmo irregular', deep: 'Profundo', light: 'Leve', rem: 'REM', mean: 'Média', sd: 'Desvio', max_hr_obs: 'FC máxima observada', edges: 'Limites', anchors: 'Base do cálculo', age: 'Idade', weight_kg: 'Peso (kg)', height_cm: 'Altura (cm)', step_goal: 'Meta de passos', sex: 'Sexo',
+  leituras: 'Leituras', category: 'Categoria', quality: 'Qualidade', interruptions: 'Interrupções', wrist: 'Pulso', notes: 'Notas', itens: 'Itens', doses: 'Doses', resultados: 'Resultados', sessoes: 'Sessões', pattern: 'Padrão', seconds: 'Segundos', coherence: 'Coerência', pre_rmssd: 'RMSSD antes', post_rmssd: 'RMSSD depois', started_at: 'Início', ended_at: 'Fim',
+  observacoes: 'Observações de outras fontes', noites_de_cada_aparelho: 'Noite de cada aparelho', marcadores: 'Marcadores', anotacao: 'Anotação', registros: 'Registros', correlacoes: 'Correlações', efeito_dia_da_semana: 'Efeito do dia da semana', hyrox: 'HYROX', triathlon: 'Triathlon', etapas: 'Etapas', nn: 'Intervalos entre batidas (ms)', total_batidas: 'Total de batidas', batidas_brutas: 'Batidas lidas', fracao_limpa: 'Fração limpa', noites: 'Noites',
+};
+const lbl = (k) => LBL[k] || String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const NOMES_TIPO = { resumo: 'Resumo', sono: 'Sono', sono_detalhado: 'Sono detalhado', cochilos: 'Cochilos', coracao: 'Coração', hrv: 'HRV', esforco: 'Esforço', estresse: 'Estresse', passos: 'Passos', respiracao: 'Respiração', uso: 'Tempo de uso', linha_do_tempo: 'Linha do tempo', batimentos: 'Batimentos da noite', outras_fontes: 'Outras fontes', metricas: 'Todas as métricas do dia', medicoes: 'Medições (peso etc.)', ecg: 'ECG', respiracao_guiada: 'Respiração guiada', diario: 'Diário', alimentacao: 'Alimentação', remedios: 'Remédios', exames: 'Exames', ciclo: 'Ciclo menstrual', hoje: 'Hoje (tela inicial)', perfil_app: 'Perfil no app', analises: 'Análises', zonas: 'Zonas de FC', recordes: 'Recordes', janelas_sono: 'Horários de sono', diario_analises: 'Análises do diário', provas: 'Provas (HYROX e triathlon)', remedios_lista: 'Lista de remédios', exames_marcadores: 'Histórico de exames', ciclo_resumo: 'Resumo do ciclo', treinos_do_mes: 'Treinos do mês' };
+const nomeTipo = (t) => NOMES_TIPO[t] || (t.startsWith('treino:') ? 'Treino' : t.startsWith('rota:') ? 'Percurso' : t);
+const SNAP = ['hoje', 'perfil_app', 'analises', 'zonas', 'recordes', 'janelas_sono', 'diario_analises', 'provas', 'remedios_lista', 'exames_marcadores', 'ciclo_resumo', 'treinos_do_mes'];
+const EXTRAS = { alimentacao: 'Alimentação', remedios: 'Remédios e suplementos', exames: 'Exames de laboratório', ciclo: 'Ciclo menstrual', gps: 'Percursos de GPS' };
+
+// ── formatação de qualquer valor ─────────────────────────
+const ehMetrica = (o) => o && typeof o === 'object' && !Array.isArray(o) && 'value' in o && ('confidence' in o || 'tier' in o || 'note' in o || 'inputs_used' in o);
+function fmtCampo(k, v) {
+  if (v == null) return '—';
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (typeof v === 'string') return v;
+  if (typeof v !== 'number') return null;
+  const key = String(k);
+  if (/(ts|_at|^t|^start|^end|time|onset|wake|nadir)$/i.test(key) && ((v > 1e9 && v < 4e9) || (v > 1e12 && v < 4e12))) return dataHora(v);
+  if (/_min$/.test(key) && !/^(restless|longest_still)/.test(key) && v >= 60) return hm(v);
+  if (/_min$/.test(key)) return `${f0(v)} min`;
+  if (/(^efficiency|confidence|fraction|coverage)$/.test(key) && v <= 1.0001) return pct(v);
+  if (/_pct$/.test(key)) return `${f1(v)}%`;
+  if (/_sec$|_s$/.test(key)) return `${f0(v)} s`;
+  if (/(_hr|^hr|bpm)$/.test(key)) return `${f0(v)} bpm`;
+  return Number.isInteger(v) ? v.toLocaleString('pt-BR') : f2(v);
+}
+function resumoValor(k, v) {
+  const f = fmtCampo(k, v); if (f != null) return f;
+  if (Array.isArray(v)) return `${v.length} ${v.length === 1 ? 'item' : 'itens'}`;
+  if (ehMetrica(v)) return resumoValor(k, v.value);
+  return Object.entries(v).filter(([, x]) => x == null || typeof x !== 'object').slice(0, 5).map(([a, x]) => `${lbl(a)}: ${fmtCampo(a, x)}`).join(' · ') || `${Object.keys(v).length} campos`;
+}
+const ehSerie = (a) => Array.isArray(a) && a.length > 1 && a.every((p) => p && typeof p === 'object' && num(p.t ?? p.ts) != null) && Object.keys(a[0]).some((k) => k !== 't' && k !== 'ts' && typeof a[0][k] === 'number');
+const ehNums = (a) => Array.isArray(a) && a.length > 1 && a.every((x) => typeof x === 'number');
+
+// árvore genérica: mostra tudo, de qualquer formato
+function arvore(v, nivel = 0) {
+  if (v == null || typeof v !== 'object') return `<div>${esc(fmtCampo('', v) ?? String(v))}</div>`;
+  if (Array.isArray(v)) return lista('', v, nivel);
+  const simples = [], grupos = [];
+  for (const [k, x] of Object.entries(v)) {
+    if (x != null && typeof x === 'object' && !(ehMetrica(x) && (x.value == null || typeof x.value !== 'object'))) grupos.push([k, x]);
+    else simples.push([k, x]);
+  }
+  let h = '';
+  if (simples.length) h += `<div class="kv">${simples.map(([k, x]) => `<span>${esc(lbl(k))}</span><span>${metricaHtml(k, x)}</span>`).join('')}</div>`;
+  for (const [k, x] of grupos) {
+    if (nivel > 4) { h += `<div class="kv"><span>${esc(lbl(k))}</span><span>${esc(resumoValor(k, x))}</span></div>`; continue; }
+    if (Array.isArray(x)) { h += `<div class="gh">${esc(lbl(k))} <span class="chip">${x.length}</span></div>${x.length ? lista(k, x, nivel + 1) : '<div class="note">vazio</div>'}`; continue; }
+    if (ehMetrica(x)) { h += `<div class="gh">${esc(lbl(k))}${chipsMetrica(x)}</div><div class="grp">${arvore(x.value, nivel + 1)}${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</div>`; continue; }
+    h += `<div class="gh">${esc(lbl(k))}</div><div class="grp">${arvore(x, nivel + 1)}</div>`;
+  }
+  return `<div class="tree">${h}</div>`;
+}
+function chipsMetrica(x) {
+  let s = '';
+  if (num(x.confidence) != null) s += `<span class="chip">confiança ${pct(x.confidence)}</span>`;
+  if (x.tier) s += `<span class="chip">${esc(x.tier)}</span>`;
+  if (x.disabled) s += '<span class="chip">desligado</span>';
+  return s;
+}
+function metricaHtml(k, x) {
+  if (ehMetrica(x)) return `${esc(fmtCampo(k, x.value) ?? resumoValor(k, x.value))}${chipsMetrica(x)}${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}`;
+  return esc(fmtCampo(k, x) ?? resumoValor(k, x));
+}
+function lista(k, a, nivel) {
+  if (!a.length) return '<div class="note">vazio</div>';
+  if (ehNums(a)) return `<div>${sparkSvg(a)} <span class="note">${a.length} valores · mín ${f2(Math.min(...a))} · máx ${f2(Math.max(...a))}</span></div>`;
+  if (ehSerie(a)) {
+    const vk = Object.keys(a[0]).find((q) => q !== 't' && q !== 'ts' && typeof a[0][q] === 'number');
+    const pts = a.map((p) => ({ t: secs(p.t ?? p.ts), v: num(p[vk]) })).filter((p) => p.v != null);
+    const vs = pts.map((p) => p.v);
+    return `<svg class="mchart" data-serie="${esc(JSON.stringify(pts.length > 1500 ? pts.filter((_, i) => i % Math.ceil(pts.length / 1500) === 0) : pts))}"></svg><div class="note">${pts.length} pontos · ${dataHora(pts[0]?.t)} a ${dataHora(pts.at(-1)?.t)} · mín ${f2(Math.min(...vs))} · máx ${f2(Math.max(...vs))}</div>`;
+  }
+  if (a.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return tabela(a);
+  return `<div>${a.slice(0, 40).map((x) => esc(typeof x === 'object' ? resumoValor(k, x) : fmtCampo(k, x) ?? String(x))).join(' · ')}${a.length > 40 ? ` … (+${a.length - 40})` : ''}</div>`;
+}
+let tabId = 0;
+function tabela(a, limite = 30) {
+  const cols = []; for (const r of a.slice(0, 200)) for (const c of Object.keys(r)) if (!cols.includes(c)) cols.push(c);
+  const id = 'tb' + (++tabId);
+  const linha_ = (r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === 'object' && r[c] != null ? resumoValor(c, r[c]) : fmtCampo(c, r[c]) ?? String(r[c]))}</td>`).join('')}</tr>`;
+  return `<div class="scroll"><table class="tbl"><thead><tr>${cols.map((c) => `<th>${esc(lbl(c))}</th>`).join('')}</tr></thead><tbody id="${id}">${a.slice(0, limite).map(linha_).join('')}</tbody></table></div>${a.length > limite ? `<button class="ghost sm" data-mais="${id}">Mostrar todas as ${a.length} linhas</button>` : ''}`
+    + (a.length > limite ? `<template data-para="${id}">${a.slice(limite).map(linha_).join('')}</template>` : '');
+}
+function sparkSvg(vs, cor = C.sl) {
+  const v = vs.filter((x) => x != null); if (v.length < 2) return '';
+  const mn = Math.min(...v), mx = Math.max(...v), W = 120, H = 28;
+  let p = '', on = false;
+  vs.forEach((x, i) => { if (x == null) { on = false; return; } p += `${on ? 'L' : 'M'}${(i / (vs.length - 1) * W).toFixed(1)},${(H - 3 - (mx === mn ? 0.5 : (x - mn) / (mx - mn)) * (H - 6)).toFixed(1)}`; on = true; });
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${p}" fill="none" stroke="${cor}" stroke-width="1.6"/></svg>`;
+}
+// liga os gráficos e botões que a árvore criou
+function ativar(el) {
+  for (const s of el.querySelectorAll('svg.mchart[data-serie]')) {
+    const pts = JSON.parse(s.dataset.serie); s.removeAttribute('data-serie');
+    desenhar(s, (w, h) => serieT(w, h, pts, C.sl));
+  }
+  for (const b of el.querySelectorAll('[data-mais]')) b.onclick = () => { const tb = $(b.dataset.mais), t = el.querySelector(`template[data-para="${b.dataset.mais}"]`); if (tb && t) tb.insertAdjacentHTML('beforeend', t.innerHTML); b.remove(); t?.remove(); };
+}
 
 // ── autenticação ────────────────────────────────────────
 let modo = 'entrar';
@@ -290,16 +443,17 @@ async function carregar() {
   } finally { carregando = false; }
 }
 
-// ── dados ──────────────────────────────────────────────
+// ── dados dos últimos 60 dias (lista e tendências) ───────
 const CAMPOS = {
   sono: 'total:dados->total_asleep_min,eff:dados->efficiency,deep:dados->deep_min,rem:dados->rem_min,light:dados->light_min,awake:dados->awake_min,onset:dados->onset_ts,wake:dados->wake_ts,inbed:dados->in_bed_min',
   hrv: 'rmssd:dados->rmssd,base:dados->baseline',
-  coracao: 'rhr:dados->resting_hr,avg:dados->avg_hr,max:dados->max_hr',
+  coracao: 'rhr:dados->resting_hr,avg:dados->avg_hr,max:dados->max_hr,hrr:dados->hrr,skin:dados->skin_temp->value,ill:dados->illness->state,illnote:dados->illness->note',
   esforco: 'strain:dados->strain,steps:dados->steps,kcal:dados->calories_total,load:dados->training_load,zones:dados->zones',
   estresse: 'score:dados->stress->score,level:dados->stress->level',
-  respiracao: 'resp:dados->resp->value',
-  resumo: 'rec:dados->readiness,teste:dados->teste',
+  respiracao: 'resp:dados->resp->value,spo2:dados->spo2->value',
+  resumo: 'rec:dados->readiness,rhr:dados->resting_hr,teste:dados->teste',
   passos: 'total:dados->total',
+  metricas: 'm:dados',
 };
 async function carregarDados() {
   const desde = addDays(today(), -60);
@@ -323,11 +477,14 @@ const clientes = () => S.pessoas.filter((p) => p.papel === 'cliente');
 const dias = (uid) => Object.keys(S.dados[uid] || {}).sort();
 const ultimoDia = (uid) => dias(uid).at(-1) || null;
 const val = (uid, dia, tipo, k) => num(S.dados[uid]?.[dia]?.[tipo]?.[k]);
+const rhrDe = (uid, d) => val(uid, d, 'coracao', 'rhr') ?? val(uid, d, 'resumo', 'rhr');
+const doenteDe = (uid, d) => { const s = S.dados[uid]?.[d]?.coracao?.ill; return s && !/^(normal|clear|ok|none|no|baseline|insufficient|learning)/i.test(s) ? s : null; };
 function alertas(uid) {
   const d = ultimoDia(uid), out = [];
   if (!d) return [{ t: 'Sem dados ainda', c: 'bad' }];
   const atraso = Math.round((new Date(today()) - new Date(d)) / 864e5);
   if (atraso >= 2) out.push({ t: `Sem dados desde ${br(d)}`, c: 'bad' });
+  if (doenteDe(uid, d)) out.push({ t: 'Sinais de doença', c: 'bad' });
   const h = val(uid, d, 'hrv', 'rmssd'), b = val(uid, d, 'hrv', 'base');
   if (h != null && b && h < b * 0.85) out.push({ t: `HRV ${Math.round((1 - h / b) * 100)}% abaixo do normal`, c: 'bad' });
   const s = val(uid, d, 'sono', 'total');
@@ -375,6 +532,7 @@ function renderLista() {
 }
 
 // ── detalhe do cliente ─────────────────────────────────
+const SECOES = [['geral', 'Visão geral'], ['sono', 'Sono'], ['coracao', 'Coração e HRV'], ['esforco', 'Esforço e treinos'], ['estresse', 'Estresse e respiração'], ['atividade', 'Atividade'], ['diario', 'Diário'], ['saude', 'Alimentação, remédios e exames'], ['analises', 'Análises e métricas'], ['tudo', 'Todos os dados']];
 function renderDetalhe() {
   const c = S.pessoas.find((p) => p.id === S.sel);
   if (!c) return;
@@ -386,15 +544,13 @@ function renderDetalhe() {
     <div class="dhead">
       <div><div class="mu sm">${esc(PAPEL.cliente)}${esp ? ' · atendido por ' + esc(esp.nome) : ''}${c.dispositivo ? ' · ' + esc(c.dispositivo) : ''}</div><h2>${esc(c.nome || 'Sem nome')}</h2></div>
       <div class="ctrl">
-        <div class="seg" role="group" aria-label="Período">${[7, 14, 30].map((p) => `<button data-p="${p}" aria-pressed="${S.periodo === p}">${p} dias</button>`).join('')}</div>
-        ${ds.length ? `<select id="selDia" aria-label="Dia">${ds.slice().reverse().map((d) => `<option value="${d}" ${d === S.dia ? 'selected' : ''}>${brFull(d)}</option>`).join('')}</select>` : ''}
+        <div class="seg" role="group" aria-label="Período">${[7, 14, 30, 60].map((p) => `<button data-p="${p}" aria-pressed="${S.periodo === p}">${p} dias</button>`).join('')}</div>
+        ${ds.length ? `<button class="ghost" id="dAnt" aria-label="Dia anterior">‹</button><select id="selDia" aria-label="Dia">${ds.slice().reverse().map((d) => `<option value="${d}" ${d === S.dia ? 'selected' : ''}>${brFull(d)}</option>`).join('')}</select><button class="ghost" id="dProx" aria-label="Próximo dia">›</button>` : ''}
       </div>
     </div>
-    ${ds.length ? '' : '<div class="empty">Essa pessoa ainda não enviou dados. Eles chegam sozinhos quando o app dela sincroniza com a pulseira ou o relógio.</div>'}
-    <div id="kpis" class="kpis"></div>
-    <div class="cards" id="tendencias"></div>
-    <div class="cards" id="diaCards"></div>
-    <div class="card" id="treinos"><h3>Treinos <span>o cliente vê no app</span></h3><div class="plans" id="planos"><div class="mu sm">Carregando…</div></div>
+    <nav class="subnav" aria-label="Áreas">${SECOES.map(([k, n]) => `<button data-s="${k}" aria-pressed="${S.secao === k}">${n}</button>`).join('')}</nav>
+    <div id="secao"></div>
+    <div class="card" id="treinos" style="margin-top:12px"><h3>Treinos montados <span>o cliente vê no app</span></h3><div class="plans" id="planos"><div class="mu sm">Carregando…</div></div>
       <form class="pform" id="fPlano">
         <label>Dia<input type="date" id="pDia" required></label>
         <label>Título<input id="pTit" placeholder="Ex.: Corrida leve 30 min" required></label>
@@ -402,68 +558,334 @@ function renderDetalhe() {
         <label class="full">Observação (opcional)<input id="pObs" placeholder="Ex.: HRV baixo, pegue leve"></label>
         <div class="full row"><button class="pri" type="submit">Enviar treino</button><span id="pMsg" class="sm"></span></div>
       </form>
-    </div>
-    <details class="raw card" id="raw" style="margin-top:12px"><summary>Todos os dados do dia (como a pulseira mandou)</summary><div id="rawBody" class="rawgrid"></div></details>`;
+    </div>`;
   for (const b of el.querySelectorAll('.seg button')) b.onclick = () => { S.periodo = +b.dataset.p; renderDetalhe(); };
-  const sd = $('selDia'); if (sd) sd.onchange = () => { S.dia = sd.value; renderDetalhe(); };
+  for (const b of el.querySelectorAll('.subnav button')) b.onclick = () => { S.secao = b.dataset.s; for (const x of el.querySelectorAll('.subnav button')) x.setAttribute('aria-pressed', x === b); renderSecao(); };
+  const sd = $('selDia');
+  if (sd) {
+    sd.onchange = () => { S.dia = sd.value; renderDetalhe(); };
+    const i = ds.indexOf(S.dia);
+    $('dAnt').disabled = i <= 0; $('dProx').disabled = i >= ds.length - 1;
+    $('dAnt').onclick = () => { S.dia = ds[i - 1]; renderDetalhe(); };
+    $('dProx').onclick = () => { S.dia = ds[i + 1]; renderDetalhe(); };
+  }
   $('pDia').value = addDays(today(), 1);
   $('fPlano').onsubmit = (e) => { e.preventDefault(); salvarPlano(c.id); };
-  $('raw').ontoggle = () => { if ($('raw').open) carregarRaw(c.id, S.dia); };
-  if (ds.length) { renderKpis(c.id); renderTendencias(c.id); carregarDia(c.id, S.dia); }
   carregarPlanos(c.id);
+  if (!ds.length) { $('secao').innerHTML = '<div class="empty">Essa pessoa ainda não enviou dados. Eles chegam sozinhos quando o app dela sincroniza com a pulseira ou o relógio.</div>'; return; }
+  carregarDia(c.id, S.dia);
 }
 
-function renderKpis(uid) {
-  const d = S.dia, ant = ultimoAntes(uid, d);
+// dados completos do dia + resumos gerais
+async function carregarDia(uid, dia) {
+  $('secao').innerHTML = '<div class="mu sm">Carregando os dados do dia…</div>';
+  const chave = uid + dia;
+  const pDia = db.from('dados_dia').select('tipo,dados').eq('usuario_id', uid).eq('dia', dia);
+  const pSnap = S.snap[uid] ? null : db.from('dados_dia').select('tipo,dia,dados').eq('usuario_id', uid).in('tipo', SNAP).gte('dia', addDays(today(), -21)).order('dia', { ascending: false });
+  const [rd, rs] = await Promise.all([pDia, pSnap]);
+  if (S.sel !== uid || S.dia !== dia) return;
+  if (rd.error) { $('secao').innerHTML = `<div class="empty">Erro: ${esc(rd.error.message)}</div>`; return; }
+  if (rs) {
+    const sn = {};
+    for (const r of rs.data || []) if (!sn[r.tipo]) sn[r.tipo] = r;
+    S.snap[uid] = sn;
+  }
+  const t = {};
+  for (const r of rd.data || []) t[r.tipo] = r.dados;
+  S.det = { chave, uid, dia, t };
+  renderSecao();
+}
+
+function renderSecao() {
+  const d = S.det; if (!d || d.uid !== S.sel) return;
+  const el = $('secao');
+  const f = { geral: secGeral, sono: secSono, coracao: secCoracao, esforco: secEsforco, estresse: secEstresse, atividade: secAtividade, diario: secDiario, saude: secSaude, analises: secAnalises, tudo: secTudo }[S.secao] || secGeral;
+  el.innerHTML = '';
+  f(el, d.uid, d.dia, d.t, S.snap[d.uid] || {});
+  ativar(el);
+}
+const card = (titulo, sub, corpo, extra = '') => `<div class="card sec"${extra}><h3>${titulo}${sub ? ` <span>${sub}</span>` : ''}</h3>${corpo}</div>`;
+const fatos = (arr) => `<div class="facts">${arr.filter((x) => x && x[1] != null && x[1] !== '—').map(([l, v, n]) => `<div class="fact"><div class="l">${esc(l)}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`).join('')}</div>`;
+const todos = (titulo, objs) => {
+  const ok = objs.filter(([, o]) => o != null);
+  if (!ok.length) return '';
+  return `<details class="card raw" style="margin-top:12px"><summary>${titulo}</summary>${ok.map(([n, o]) => `<h3 style="margin-top:12px">${esc(n)}</h3>${arvore(o)}`).join('')}</details>`;
+};
+const vazio = (txt) => `<div class="note">${txt}</div>`;
+const mv = (o) => (ehMetrica(o) ? o.value : o);
+const sem = (o, ...ks) => { const r = { ...o }; for (const k of ks) delete r[k]; return r; };
+
+// ── Visão geral ─────────────────────────────────────────
+function secGeral(el, uid, dia, t) {
+  const ant = dias(uid).filter((x) => x < dia).at(-1) || null;
   const delta = (a, b, inv) => {
     if (a == null || b == null || !b) return '';
     const p = Math.round(((a - b) / b) * 100); if (!p) return '<span class="mu">igual ao dia anterior</span>';
     const bom = inv ? p < 0 : p > 0;
     return `<span class="${bom ? 'up' : 'down'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span> vs. dia anterior`;
   };
-  const rec = val(uid, d, 'resumo', 'rec');
-  const h = val(uid, d, 'hrv', 'rmssd'), hb = val(uid, d, 'hrv', 'base');
-  const sono = val(uid, d, 'sono', 'total'), eff = val(uid, d, 'sono', 'eff');
+  const rec = val(uid, dia, 'resumo', 'rec');
+  const h = val(uid, dia, 'hrv', 'rmssd'), hb = val(uid, dia, 'hrv', 'base');
+  const sono = val(uid, dia, 'sono', 'total'), eff = val(uid, dia, 'sono', 'eff');
+  const cor = t.coracao || {}, res = t.respiracao || {}, esf = t.esforco || {};
+  const skin = num(mv(cor.skin_temp)), spo2 = num(mv(res.spo2)), ill = cor.illness;
   const k = [
     { c: C.rec, l: 'Recuperação', v: rec == null ? 'aprendendo' : `${Math.round(rec)}<small>%</small>`, s: rec == null ? 'aparece com 14 noites' : '' },
-    { c: C.sl, l: 'Sono', v: hm(sono), s: eff != null ? `eficiência ${Math.round(eff * 100)}% · ${clock(val(uid, d, 'sono', 'onset'))}–${clock(val(uid, d, 'sono', 'wake'))}` : '' },
+    { c: C.sl, l: 'Sono', v: hm(sono), s: eff != null ? `eficiência ${pct(eff)} · ${clock(val(uid, dia, 'sono', 'onset'))}–${clock(val(uid, dia, 'sono', 'wake'))}` : '' },
     { c: C.rec, l: 'HRV', v: `${f0(h)}<small>ms</small>`, s: hb ? `normal dele: ${f0(hb)} ms` : delta(h, val(uid, ant, 'hrv', 'rmssd')) },
-    { c: C.hr, l: 'FC de repouso', v: `${f0(val(uid, d, 'coracao', 'rhr'))}<small>bpm</small>`, s: delta(val(uid, d, 'coracao', 'rhr'), val(uid, ant, 'coracao', 'rhr'), true) },
-    { c: C.ef, l: 'Esforço', v: `${f1(val(uid, d, 'esforco', 'strain'))}<small>de 21</small>`, s: `${f0(val(uid, d, 'esforco', 'kcal'))} kcal no dia` },
-    { c: C.ef, l: 'Passos', v: f0(val(uid, d, 'esforco', 'steps') ?? val(uid, d, 'passos', 'total')), s: '' },
-    { c: C.st, l: 'Estresse', v: f0(val(uid, d, 'estresse', 'score')), s: ({ low: 'baixo', medium: 'médio', high: 'alto' })[S.dados[uid]?.[d]?.estresse?.level] || '' },
-    { c: C.st, l: 'Respiração no sono', v: `${f1(val(uid, d, 'respiracao', 'resp'))}<small>/min</small>`, s: '' },
+    { c: C.hr, l: 'FC de repouso', v: `${f0(rhrDe(uid, dia))}<small>bpm</small>`, s: delta(rhrDe(uid, dia), rhrDe(uid, ant), true) },
+    { c: C.ef, l: 'Esforço', v: `${f1(val(uid, dia, 'esforco', 'strain'))}<small>de 21</small>`, s: `${f0(val(uid, dia, 'esforco', 'kcal'))} kcal no dia` },
+    { c: C.ef, l: 'Passos', v: f0(val(uid, dia, 'esforco', 'steps') ?? val(uid, dia, 'passos', 'total')), s: '' },
+    { c: C.ef, l: 'Carga de treino', v: f0(num(esf.training_load)), s: esf.load?.note ? esc(esf.load.note) : '' },
+    { c: C.hr, l: 'Recuperação da FC', v: num(cor.hrr) == null ? '—' : `${f0(cor.hrr)}<small>bpm</small>`, s: 'queda após esforço' },
+    { c: C.st, l: 'Estresse', v: f0(val(uid, dia, 'estresse', 'score')), s: ({ low: 'baixo', medium: 'médio', moderate: 'moderado', high: 'alto' })[S.dados[uid]?.[dia]?.estresse?.level] || esc(S.dados[uid]?.[dia]?.estresse?.level || '') },
+    { c: C.st, l: 'Respiração no sono', v: `${f1(val(uid, dia, 'respiracao', 'resp'))}<small>/min</small>`, s: '' },
+    { c: C.tmp, l: 'Temperatura da pele', v: skin == null ? '—' : `${skin > 0 ? '+' : ''}${f2(skin)}<small>°C</small>`, s: cor.skin_temp?.note ? esc(cor.skin_temp.note) : 'diferença do normal' },
+    { c: C.st, l: 'Oxigenação (SpO2)', v: spo2 == null ? (res.spo2?.disabled ? 'desligado' : '—') : `${f1(spo2)}<small>%</small>`, s: '' },
+    { c: ill && doenteDe(uid, dia) ? C.hr : C.rec, l: 'Sinais de doença', v: ill?.state ? esc(ill.state) : '—', s: ill?.note ? esc(ill.note) : '' },
   ];
-  $('kpis').innerHTML = k.map((x) => `<div class="kpi"><div class="l"><i style="background:${x.c}"></i>${x.l}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join('');
+  const js = janela();
+  el.innerHTML = `<div class="kpis">${k.map((x) => `<div class="kpi"><div class="l"><i style="background:${x.c}"></i>${x.l}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join('')}</div>
+    <div class="cards">
+      ${card('Sono', 'horas por noite', `<svg class="chart" id="gSono"></svg><div class="legend"><span><i style="background:${C.deep}"></i>Profundo</span><span><i style="background:${C.rem}"></i>REM</span><span><i style="background:${C.light}"></i>Leve</span><span><i style="background:${C.wake}"></i>Acordado</span></div>`)}
+      ${card('HRV', 'ms · tracejado = normal dele', '<svg class="chart" id="gHrv"></svg>')}
+      ${card('FC de repouso', 'bpm', '<svg class="chart" id="gRhr"></svg>')}
+      ${card('Esforço', '0 a 21 por dia', '<svg class="chart" id="gEsf"></svg>')}
+      ${card('Passos', 'por dia', '<svg class="chart" id="gPas"></svg>')}
+      ${card('Estresse', 'pontuação', '<svg class="chart" id="gStr"></svg>')}
+      ${card('Respiração no sono', 'por minuto', '<svg class="chart" id="gResp"></svg>')}
+      ${card('Temperatura da pele', '°C de diferença do normal', '<svg class="chart" id="gSkin"></svg>')}
+    </div>`;
+  desenhar($('gSono'), (w, hh) => barras(w, hh, js, js.map((d) => ['deep', 'rem', 'light', 'awake'].map((q) => (val(uid, d, 'sono', q) ?? 0) / 60)), [C.deep, C.rem, C.light, C.wake], (v) => `${f1(v)}h`));
+  desenhar($('gHrv'), (w, hh) => linha(w, hh, js, js.map((d) => val(uid, d, 'hrv', 'rmssd')), C.rec, js.map((d) => val(uid, d, 'hrv', 'base'))));
+  desenhar($('gRhr'), (w, hh) => linha(w, hh, js, js.map((d) => rhrDe(uid, d)), C.hr));
+  desenhar($('gEsf'), (w, hh) => barras(w, hh, js, js.map((d) => [val(uid, d, 'esforco', 'strain') ?? 0]), [C.ef], (v) => f1(v), 21));
+  desenhar($('gPas'), (w, hh) => barras(w, hh, js, js.map((d) => [val(uid, d, 'esforco', 'steps') ?? val(uid, d, 'passos', 'total') ?? 0]), [C.ef], (v) => fa(v) ?? f0(v)));
+  desenhar($('gStr'), (w, hh) => linha(w, hh, js, js.map((d) => val(uid, d, 'estresse', 'score')), C.st));
+  desenhar($('gResp'), (w, hh) => linha(w, hh, js, js.map((d) => val(uid, d, 'respiracao', 'resp')), C.st));
+  desenhar($('gSkin'), (w, hh) => linha(w, hh, js, js.map((d) => val(uid, d, 'coracao', 'skin')), C.tmp, null, true));
 }
-function ultimoAntes(uid, d) { const ds = dias(uid).filter((x) => x < d); return ds.at(-1) || null; }
 
-function janela(uid) {
+// ── Sono ────────────────────────────────────────────────
+function secSono(el, uid, dia, t, sn) {
+  const s = t.sono || {}, sd = t.sono_detalhado, cz = t.cochilos;
+  const tot = num(s.total_asleep_min);
+  const fase = (m) => (num(m) == null ? '—' : `${hm(m)} <small class="mu">${tot ? Math.round((m / tot) * 100) + '%' : ''}</small>`);
+  const noc = s.nocturnal || t.coracao?.nocturnal || {};
+  el.innerHTML = `<div class="cards">
+    ${card('Fases do sono', `noite que terminou em ${br(dia)}`, `<svg class="chart" id="gHyp"></svg>${fatos([
+      ['Tempo dormindo', hm(s.total_asleep_min)], ['Na cama', hm(s.in_bed_min)], ['Eficiência', pct(num(s.efficiency))], ['Dormiu', clock(s.onset_ts)], ['Acordou', clock(s.wake_ts)],
+      ['Profundo', fase(num(s.deep_min))], ['REM', fase(num(s.rem_min))], ['Leve', fase(num(s.light_min))], ['Acordado', hm(s.awake_min)],
+      ['Ciclos', f0(num(s.cycle_count)), s.cycles_mean_min ? `média ${f0(s.cycles_mean_min)} min` : ''], ['Regularidade', s.regularity == null ? '—' : esc(resumoValor('regularity', s.regularity))], ['Confiança das fases', pct(num(s.stages_confidence))], ['Origem', esc(s.sleep_source || '—')],
+    ])}`)}
+    ${card('Coração durante a noite', '', fatos([
+      ['Queda da FC à noite', num(noc.dip_pct) == null ? '—' : `${f1(noc.dip_pct)}%`, noc.elevated ? '<span class="bad-t">FC elevada</span>' : ''], ['Menor FC', clock(noc.nadir_ts)], ['FC média dormindo', fmtCampo('hr', noc.sleeping_hr_avg)], ['FC mínima dormindo', fmtCampo('hr', noc.sleeping_hr_min)], ['FC média do dia', fmtCampo('hr', noc.day_hr_avg)],
+      ['Respiração', num(mv(s.resp)) == null ? '—' : `${f1(mv(s.resp))}/min`], ['SpO2', s.spo2?.disabled ? 'desligado' : num(mv(s.spo2)) == null ? '—' : `${f1(mv(s.spo2))}%`],
+      ['Posição do pulso', esc(s.wrist_orientation?.dominant || '—'), s.wrist_orientation?.note ? esc(s.wrist_orientation.note) : ''],
+    ]) + `<h3 style="margin-top:14px">Inquietação durante a noite</h3><svg class="chart" id="gInq"></svg>`)}
+    ${card('Horários de sono', 'cada linha é uma noite', '<svg class="chart tall" id="gAct"></svg>')}
+    ${card('Cochilos', '', cz?.naps?.length ? tabela(cz.naps) + (cz.note ? `<div class="note">${esc(cz.note)}</div>` : '') : vazio(cz?.note || 'Nenhum cochilo registrado neste dia.'))}
+  </div>
+  ${s.periods?.length ? card('Períodos de sono', '', tabela(s.periods.map((p) => ({ is_main: p.is_main, onset_ts: p.onset_ts, wake_ts: p.wake_ts, duration_min: p.duration_min, in_bed_min: p.in_bed_min, efficiency: p.efficiency, confidence: p.confidence })))) : ''}
+  ${todos('Todos os campos do sono', [['Sono', s], ['Sono detalhado', sd], ['Cochilos', cz]])}`;
+  desenhar($('gHyp'), (w, h) => hipnograma(w, h, s.hypnogram || []));
+  const rm = (s.restlessness_map || []).map((p) => ({ t: secs(p.t), v: num(p.density) })).filter((p) => p.v != null);
+  desenhar($('gInq'), (w, h) => serieT(w, h, rm, C.wake, { barras: true }));
+  const noites = sn.janelas_sono?.dados?.noites || [];
+  desenhar($('gAct'), (w, h) => actograma(w, h, noites));
+}
+
+// ── Coração e HRV ───────────────────────────────────────
+function secCoracao(el, uid, dia, t) {
+  const c = t.coracao || {}, h = t.hrv || {}, bt = t.batimentos, ecg = t.ecg;
+  const ir = c.irregular || h.irregular || {};
+  el.innerHTML = `<div class="cards">
+    ${card(`Frequência cardíaca em ${br(dia)}`, '', `<svg class="chart tall" id="gFc"></svg>${fatos([
+      ['FC média', fmtCampo('hr', c.avg_hr)], ['FC máxima', fmtCampo('hr', c.max_hr)], ['FC de repouso', fmtCampo('hr', c.resting_hr ?? t.resumo?.resting_hr)], ['Recuperação da FC', fmtCampo('hr', c.hrr)],
+      ['Ritmo irregular', ir.flag == null ? '—' : ir.flag ? '<span class="bad-t">sinal encontrado</span>' : '<span class="ok-t">nada encontrado</span>', ir.note ? esc(ir.note) : ''],
+      ['Ritmo irregular (24 h)', c.irregular_24h ? esc(resumoValor('v', c.irregular_24h.value)) : '—', c.irregular_24h?.note ? esc(c.irregular_24h.note) : ''],
+      ['Variabilidade da respiração', c.brv ? esc(String(c.brv.value ?? '—')) : '—', c.brv?.note ? esc(c.brv.note) : ''],
+      ['Temperatura da pele', num(mv(c.skin_temp)) == null ? '—' : `${f2(mv(c.skin_temp))} °C`, c.skin_temp?.note ? esc(c.skin_temp.note) : ''],
+      ['Sinais de doença', esc(c.illness?.state || '—'), c.illness?.note ? esc(c.illness.note) : ''],
+    ])}`)}
+    ${card('HRV da noite', `RMSSD ${f0(num(h.rmssd))} ms · normal dele ${f0(num(h.baseline))} ms`, `<svg class="chart" id="gHrvN"></svg>${fatos([
+      ['RMSSD', `${f0(num(h.rmssd))} ms`], ['ln RMSSD', f2(num(h.ln_rmssd))], ['SDNN', `${f0(num(h.sdnn))} ms`], ['Normal dele', `${f0(num(h.baseline))} ms`],
+      ['RMSSD da sessão de sono', h.rmssd_sleep_session ? `${f0(num(h.rmssd_sleep_session.value))} ms` : '—', h.rmssd_sleep_session ? `confiança ${pct(h.rmssd_sleep_session.confidence)}` : ''],
+      ['Formato da noite', esc(h.night_shape?.value || '—'), h.night_shape?.note ? esc(h.night_shape.note) : ''],
+      ['Batidas limpas', pct(num(h.coverage?.clean_fraction)), h.coverage?.rr_beats ? `${f0(h.coverage.rr_beats)} batidas` : ''],
+    ])}`)}
+    ${card('HRV durante o dia', c.daytime_hrv ? `RMSSD médio ${f0(num(c.daytime_hrv.mean_rmssd))} ms` : '', c.daytime_hrv?.timeline?.length ? '<svg class="chart" id="gHrvD"></svg>' : vazio('Sem HRV medido durante o dia.'))}
+    ${card('Mapa dos batimentos (Poincaré)', bt ? `${f0(bt.total_batidas)} batidas · ${pct(bt.fracao_limpa)} limpas` : '', bt?.nn?.length ? '<svg class="chart tall" id="gPoin"></svg><div class="note" id="poinTxt"></div>' : vazio('Os batimentos da noite ficam no celular só por alguns dias. Este dia não tem.'))}
+  </div>
+  ${c.baselines ? card('Valores normais da pessoa', 'usados para comparar cada dia', arvore(c.baselines)) : ''}
+  ${ecg?.leituras?.length ? card('ECG', `${ecg.leituras.length} leitura(s)`, tabela(ecg.leituras)) : ''}
+  ${todos('Todos os campos do coração', [['Coração', c], ['HRV', h], ['Batimentos', bt && { ...bt, nn: bt.nn }], ['ECG', ecg]])}`;
+  const hr = (c.hr || t.linha_do_tempo?.hr || []).filter((p) => p && p.v > 0);
+  desenhar($('gFc'), (w, hh) => fcDia(w, hh, hr, dia));
+  desenhar($('gHrvN'), (w, hh) => serieT(w, hh, (h.timeline || []).map((p) => ({ t: secs(p.t), v: num(p.v) })), C.rec));
+  if ($('gHrvD')) desenhar($('gHrvD'), (w, hh) => serieT(w, hh, c.daytime_hrv.timeline.map((p) => ({ t: secs(p.t ?? p.ts), v: num(p.v ?? p.rmssd) })), C.rec));
+  if ($('gPoin')) {
+    const nn = bt.nn.filter((x) => x > 250 && x < 2500);
+    let s1 = 0, s2 = 0; const n = nn.length - 1, m = nn.reduce((a, b) => a + b, 0) / nn.length;
+    for (let i = 0; i < n; i++) { const d = nn[i + 1] - nn[i]; s1 += d * d; }
+    const sdnn = Math.sqrt(nn.reduce((a, b) => a + (b - m) ** 2, 0) / nn.length), sd1 = Math.sqrt(s1 / n / 2), sd2 = Math.sqrt(Math.max(0, 2 * sdnn * sdnn - sd1 * sd1));
+    $('poinTxt').textContent = `SD1 ${f1(sd1)} ms · SD2 ${f1(sd2)} ms · intervalo médio ${f0(m)} ms (${f0(60000 / m)} bpm)`;
+    desenhar($('gPoin'), (w, hh) => poincare(w, hh, nn));
+  }
+}
+
+// ── Esforço e treinos ───────────────────────────────────
+function secEsforco(el, uid, dia, t, sn) {
+  const e = t.esforco || {}, ss = (t.linha_do_tempo?.sessions || []).filter((s) => s && typeof s === 'object');
+  const tm = sn.treinos_do_mes?.dados, pv = sn.provas?.dados, zn = sn.zonas?.dados;
+  const z = e.zones, zl = e.zone_lower_bpm || [];
+  el.innerHTML = `<div class="cards">
+    ${card(`Esforço ao longo de ${br(dia)}`, 'faixa colorida = zona de FC', `<svg class="chart tall" id="gCurva"></svg>${fatos([
+      ['Esforço', `${f1(num(e.strain))} de 21`], ['Calorias em atividade', f0(num(e.calories))], ['Calorias do dia', f0(num(e.calories_total))], ['Carga de treino', f0(num(e.training_load)), e.load?.note ? esc(e.load.note) : ''],
+      ['FC média / máx / mín', e.hr ? `${f0(num(e.hr.avg))} / ${f0(num(e.hr.max))} / ${f0(num(e.hr.min))}` : '—'], ['FC máxima usada', fmtCampo('hr', e.max_hr_used)], ['Origem das zonas', esc(e.zone_source || '—')],
+    ])}`)}
+    ${card('Minutos por zona de FC', '', z ? ['z1', 'z2', 'z3', 'z4', 'z5'].map((q, i) => { const m = num(z[q]) || 0, mx = Math.max(1, ...['z1', 'z2', 'z3', 'z4', 'z5'].map((x) => num(z[x]) || 0)); return `<div class="zrow"><span class="mu">Zona ${i + 1}${zl[i] ? `<br><small>${f0(zl[i])}+ bpm</small>` : ''}</span><div class="zbar"><i style="width:${(m / mx) * 100}%;background:${ZC[i]}"></i></div><span>${f0(m)} min</span></div>`; }).join('') : vazio('Sem zonas neste dia.'))}
+  </div>
+  ${card('Atividades do dia', '', ss.length ? tabTreinos(ss) : vazio('Nenhuma atividade registrada neste dia.'))}
+  ${tm ? card('Treinos dos últimos 31 dias', tm.summary ? `${f0(tm.summary.count)} treinos · ${hm(tm.summary.total_min)} · ${f0(tm.summary.total_calories)} kcal` : '', `<p class="hint">Toque num treino para ver o detalhe (séries, parciais e percurso, quando houver).</p>${tabTreinos(tm.workouts || [], true)}`) : ''}
+  ${pv ? card('Provas', 'HYROX e triathlon', arvore(pv)) : ''}
+  ${todos('Todos os campos do esforço', [['Esforço', e], ['Zonas configuradas', zn], ['Treinos do mês', tm]])}`;
+  const curva = (e.curve || []).map((p) => ({ t: secs(p.t), v: num(p.v) })).filter((p) => p.v != null);
+  const zt = (e.zone_timeline || []).map((p) => ({ t: secs(p.t), z: num(p.z) }));
+  desenhar($('gCurva'), (w, h) => serieT(w, h, curva, C.ef, { dia, faixa: zt }));
+  for (const r of el.querySelectorAll('.wrow')) r.onclick = () => abrirTreino(uid, r);
+}
+function tabTreinos(ws, clicavel) {
+  const lin = ws.slice().sort((a, b) => (secs(b.start_ts) || 0) - (secs(a.start_ts) || 0)).map((s) => {
+    const ini = secs(s.start_ts ?? s.ts ?? s.start), fim = secs(s.end_ts ?? s.end), dur = num(s.duration_min) ?? (ini && fim ? (fim - ini) / 60 : null);
+    const zm = Array.isArray(s.zone_min) ? s.zone_min : null, zt = zm ? zm.reduce((a, b) => a + (num(b) || 0), 0) : 0;
+    const zbar = zm && zt ? `<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;min-width:90px">${zm.map((m, i) => `<i style="width:${(num(m) || 0) / zt * 100}%;background:${ZC[i] || C.mu}"></i>`).join('')}</div>` : '';
+    return `<tr class="${clicavel ? 'wrow' : ''}" data-id="${esc(s.id || '')}"><td>${dataHora(ini)}</td><td>${esc(s.title || s.type || 'Atividade')}${s.source ? ` <span class="chip">${esc(s.source)}</span>` : ''}</td><td>${dur ? hm(dur) : '—'}</td><td>${f0(num(s.avg_hr))} / ${f0(num(s.max_hr))}</td><td>${f1(num(s.strain))}</td><td>${f0(num(s.calories))}</td><td>${num(s.hrr60) == null ? '—' : f0(s.hrr60)}</td><td>${num(s.vo2max_estimate) == null ? '—' : f1(s.vo2max_estimate)}</td><td>${zbar}</td></tr>`;
+  }).join('');
+  return `<div class="scroll"><table class="tbl"><thead><tr><th>Início</th><th>Atividade</th><th>Duração</th><th>FC média / máx</th><th>Esforço</th><th>kcal</th><th>Recup. FC 60 s</th><th>VO2 máx</th><th>Zonas</th></tr></thead><tbody>${lin}</tbody></table></div>`;
+}
+async function abrirTreino(uid, tr) {
+  const id = tr.dataset.id; if (!id) return;
+  const prox = tr.nextElementSibling;
+  if (prox?.classList.contains('wdet')) { prox.remove(); return; }
+  tr.insertAdjacentHTML('afterend', `<tr class="wdet"><td colspan="9"><div class="mu sm">Carregando…</div></td></tr>`);
+  const cel = tr.nextElementSibling.firstElementChild;
+  const { data, error } = await db.from('dados_dia').select('tipo,dados').eq('usuario_id', uid).in('tipo', ['treino:' + id, 'rota:' + id]);
+  if (error) { cel.textContent = 'Erro: ' + error.message; return; }
+  const det = data.find((r) => r.tipo.startsWith('treino:'))?.dados, rota = data.find((r) => r.tipo.startsWith('rota:'))?.dados;
+  if (!det && !rota) { cel.innerHTML = vazio('O detalhe deste treino ainda não chegou (é enviado quando o cliente abre o app).'); return; }
+  const forca = det?.series_de_forca;
+  let h = '';
+  if (forca?.length) h += `<h3>Séries de força</h3>${tabela(forca.map((s) => ({ exercicio: s.exercicio || s.exercise_key, serie: s.set_index, reps: s.reps, carga_kg: s.load_kg, rpe: s.rpe, isometria_s: s.hold_sec, descanso_s: s.rest_sec })), 100)}`;
+  if (rota?.pontos?.length) h += `<h3 style="margin-top:12px">Percurso · ${f2((rota.distancia_m || 0) / 1000)} km · ${hm((rota.tempo_em_movimento_s || 0) / 60)} em movimento</h3><svg class="chart tall" id="rota-${esc(id)}"></svg>${rota.parciais_km?.length ? tabela(rota.parciais_km) : ''}`;
+  if (det) { const { series_de_forca: _f, ...resto } = det; h += `<details style="margin-top:10px"><summary class="mu">Todos os campos do treino</summary>${arvore(resto)}</details>`; }
+  cel.innerHTML = h; ativar(cel);
+  const sv = document.getElementById('rota-' + id); if (sv) desenhar(sv, (w, hh) => mapaRota(w, hh, rota.pontos));
+}
+
+// ── Estresse e respiração ───────────────────────────────
+function secEstresse(el, uid, dia, t) {
+  const e = t.estresse || {}, st = e.stress || {}, r = t.respiracao || {}, rg = t.respiracao_guiada, rs = e.restlessness || {};
+  const respT = (t.linha_do_tempo?.resp || []).map((p) => ({ t: secs(p.t), v: num(p.v) }));
+  el.innerHTML = `<div class="cards">
+    ${card('Estresse', '', fatos([['Pontuação', f0(num(st.score))], ['Nível', esc(({ low: 'baixo', medium: 'médio', moderate: 'moderado', high: 'alto' })[st.level] || st.level || '—')], ['Índice de estresse', f1(num(st.si))], ['LF/HF', f2(num(st.lf_hf))], ['RMSSD', `${f0(num(st.rmssd))} ms`],
+      ['Minutos inquieto', f0(num(rs.restless_min))], ['Movimentos', f0(num(rs.movement_bouts))], ['Maior tempo parado', fmtCampo('longest_still_min', rs.longest_still_min)]])
+      + (e.drivers?.length ? `<h3 style="margin-top:14px">O que pesou</h3>${lista('drivers', e.drivers, 1)}` : ''))}
+    ${card('Respiração', '', `${respT.length > 1 ? '<svg class="chart" id="gRespD"></svg>' : ''}${fatos([['Respiração no sono', num(mv(r.resp)) == null ? '—' : `${f1(mv(r.resp))}/min`, r.resp?.confidence != null ? `confiança ${pct(r.resp.confidence)}` : ''],
+      ['Variação da FC na respiração', r.cvhr ? esc(resumoValor('v', r.cvhr.value)) : '—', r.cvhr?.note ? esc(r.cvhr.note) : ''],
+      ['Oxigenação (SpO2)', r.spo2?.disabled ? 'desligado' : num(mv(r.spo2)) == null ? '—' : `${f1(mv(r.spo2))}%`, r.spo2?.note ? esc(r.spo2.note) : ''],
+      ['Janela de sono', r.sleep_window ? `${clock(r.sleep_window.start)}–${clock(r.sleep_window.end)}` : '—']])}`)}
+  </div>
+  ${rg?.sessoes?.length ? card('Respiração guiada', `${rg.sessoes.length} sessão(ões)`, tabela(rg.sessoes)) : ''}
+  ${todos('Todos os campos de estresse e respiração', [['Estresse', sem(e, 'hr')], ['Respiração', r], ['Respiração guiada', rg]])}`;
+  if ($('gRespD')) desenhar($('gRespD'), (w, h) => serieT(w, h, respT, C.st));
+}
+
+// ── Atividade ───────────────────────────────────────────
+function secAtividade(el, uid, dia, t) {
+  const p = t.passos || {}, lt = t.linha_do_tempo || {}, uso = t.uso, med = t.medicoes;
+  const act = (lt.activity || []).map((q) => ({ t: secs(q.t), v: num(q.v) })), sk = (lt.skin_temp || []).map((q) => ({ t: secs(q.t), v: num(q.v) }));
+  el.innerHTML = `<div class="cards">
+    ${card('Passos', p.note ? esc(p.note) : '', `<svg class="chart" id="gSpans"></svg>${fatos([['Total', f0(num(p.total))], ['Pulseira', f0(num(p.strap))], ['Celular', f0(num(p.phone))], ['Total do dia', f0(num(p.day_total)), p.day_source ? `origem: ${esc(p.day_source)}` : '']])}`)}
+    ${card('Movimento ao longo do dia', '', act.length > 1 ? '<svg class="chart" id="gAtiv"></svg>' : vazio('Sem dados de movimento.'))}
+    ${card('Temperatura da pele ao longo do dia', '', sk.length > 1 ? '<svg class="chart" id="gSkinD"></svg>' : vazio('Sem temperatura da pele neste dia.'))}
+    ${card('Tempo de uso da pulseira', '', uso ? arvore(uso) : vazio('Sem registro de uso neste dia.'))}
+  </div>
+  ${med?.itens?.length ? card('Medições', 'peso, gordura, pressão e outras importadas', tabela(med.itens)) : ''}
+  ${p.spans?.length ? card('Trechos de passos', '', tabela(p.spans)) : ''}
+  ${todos('Todos os campos de atividade e linha do tempo', [['Passos', p], ['Linha do tempo', lt], ['Uso', uso], ['Medições', med], ['Outras fontes', t.outras_fontes]])}`;
+  const spans = (p.spans || []).map((q) => ({ t: secs(q.start_ts), t2: secs(q.end_ts), v: num(q.steps) }));
+  desenhar($('gSpans'), (w, h) => serieT(w, h, spans, C.ef, { dia, intervalos: true }));
+  if ($('gAtiv')) desenhar($('gAtiv'), (w, h) => serieT(w, h, act, C.ef, { dia }));
+  if ($('gSkinD')) desenhar($('gSkinD'), (w, h) => serieT(w, h, sk, C.tmp, { dia }));
+}
+
+// ── Diário ──────────────────────────────────────────────
+function secDiario(el, uid, dia, t, sn) {
+  const d = t.diario, an = sn.diario_analises?.dados;
+  const tags = Array.isArray(d?.marcadores) ? d.marcadores : [];
+  el.innerHTML = `${card(`Diário de ${br(dia)}`, '', d ? `${tags.length ? `<div class="tags">${tags.map((x) => `<span>${esc(typeof x === 'object' ? resumoValor('', x) : x)}</span>`).join('')}</div>` : ''}${d.anotacao ? `<p>${esc(d.anotacao)}</p>` : ''}${d.registros?.length ? tabela(d.registros.map((r) => ({ registro: r.label || r.field, valor: r.value, horario: r.at_min == null ? null : `${pad(Math.floor(r.at_min / 60))}:${pad(r.at_min % 60)}` }))) : ''}` : vazio('Nada registrado no diário neste dia.'))}
+  ${an ? card('O que o diário mostra', 'relação entre hábitos e os números', arvore(an)) : ''}`;
+}
+
+// ── Alimentação, remédios, exames, ciclo ────────────────
+function secSaude(el, uid, dia, t, sn) {
+  const c = S.pessoas.find((p) => p.id === uid) || {};
+  const comp = c.compartilha || {};
+  const nao = (k) => vazio(comp[k] ? 'Nada registrado neste dia.' : `O cliente não compartilha ${EXTRAS[k].toLowerCase()}. Ele pode ligar isso na conta, no app.`);
+  const al = t.alimentacao?.itens || [];
+  const soma = (k) => al.reduce((a, r) => a + (num(r[k]) || 0), 0);
+  el.innerHTML = `
+  ${card('Alimentação', al.length ? `${f0(soma('kcal'))} kcal · proteína ${f0(soma('protein_g'))} g · carboidrato ${f0(soma('carbs_g'))} g · gordura ${f0(soma('fat_g'))} g` : '', al.length ? tabela(al.map((r) => ({ at_ts: r.at_ts, refeicao: r.meal, alimento: r.label, quantidade: r.quantity == null ? null : `${f2(r.quantity)} ${r.unit || ''}`, kcal: r.kcal, proteina_g: r.protein_g, carbo_g: r.carbs_g, gordura_g: r.fat_g, fibra_g: r.fibre_g, acucar_g: r.sugar_g, sodio_mg: r.sodium_mg })), 100) : nao('alimentacao'))}
+  ${card('Remédios e suplementos', '', (t.remedios?.doses?.length ? `<h3>Doses do dia</h3>${tabela(t.remedios.doses.map((r) => ({ remedio: r.label || r.med_key, horario: `${pad(Math.floor((r.slot_min || 0) / 60))}:${pad((r.slot_min || 0) % 60)}`, tomou: r.taken_ts ? dataHora(r.taken_ts) : r.skipped ? 'pulou' : 'não marcado', dose: r.dose_value == null ? null : `${f2(r.dose_value)} ${r.dose_unit || ''}`, nota: r.note })))}` : nao('remedios')) + (sn.remedios_lista?.dados?.itens?.length ? `<h3 style="margin-top:12px">Em uso</h3>${tabela(sn.remedios_lista.dados.itens.map((m) => ({ nome: m.label, dose: m.dose_value == null ? null : `${f2(m.dose_value)} ${m.dose_unit || ''}`, tipo: m.kind, ativo: !!m.active, horarios: m.schedule, nota: m.note })))}` : ''))}
+  ${card('Exames de laboratório', '', sn.exames_marcadores?.dados?.resultados?.length ? tabela(sn.exames_marcadores.dados.resultados.map((r) => ({ data: brFull(r.taken_on), exame: r.label || r.marker, valor: `${f2(r.value)} ${r.unit || ''}`, referencia: r.ref_low != null || r.ref_high != null ? `${r.ref_low ?? ''}–${r.ref_high ?? ''}` : null, situacao: r.ref_low != null && r.value < r.ref_low ? 'abaixo' : r.ref_high != null && r.value > r.ref_high ? 'acima' : r.ref_low != null || r.ref_high != null ? 'normal' : null, categoria: r.category })), 60) : nao('exames'))}
+  ${card('Ciclo menstrual', '', t.ciclo || sn.ciclo_resumo ? `${t.ciclo ? arvore(t.ciclo) : ''}${sn.ciclo_resumo ? `<h3 style="margin-top:12px">Resumo</h3>${arvore(sn.ciclo_resumo.dados)}` : ''}` : nao('ciclo'))}
+  <p class="hint">Percursos de GPS aparecem no detalhe de cada treino, em Esforço e treinos${comp.gps ? '' : ' (este cliente não compartilha)'}.</p>`;
+}
+
+// ── Análises e métricas ─────────────────────────────────
+function secAnalises(el, uid, dia, t, sn) {
+  const js = janela();
+  const m = t.metricas || {};
+  const chaves = [...new Set([...Object.keys(m), ...js.flatMap((d) => Object.keys(S.dados[uid]?.[d]?.metricas?.m || {}))])].sort();
+  const serie = (k) => js.map((d) => num(S.dados[uid]?.[d]?.metricas?.m?.[k]));
+  el.innerHTML = `
+  ${card('Todas as métricas do dia', `${chaves.length} métricas · linha = últimos ${S.periodo} dias`, chaves.length ? `<input id="fMet" type="search" placeholder="Filtrar métricas" style="margin-top:10px"><div class="met" id="metGrid">${chaves.map((k) => `<div class="m" data-k="${esc(k.toLowerCase() + ' ' + lbl(k).toLowerCase())}"><div class="l">${esc(lbl(k))}</div><div class="v">${esc(fmtCampo(k, num(m[k])) ?? '—')}</div>${sparkSvg(serie(k))}</div>`).join('')}</div>` : vazio('As métricas completas chegam depois que o cliente atualizar o app.'))}
+  ${sn.analises ? card('Análises do app', 'doença, carga, regularidade, cronotipo, dívida de sono e outras', arvore(sn.analises.dados)) : ''}
+  ${sn.recordes ? card('Recordes', '', arvore(sn.recordes.dados)) : ''}
+  ${sn.zonas ? card('Zonas de frequência cardíaca', '', arvore(sn.zonas.dados)) : ''}
+  ${todos('Perfil e tela inicial do app', [['Perfil no app', sn.perfil_app?.dados], ['Hoje (tela inicial)', sn.hoje?.dados]])}`;
+  const fm = $('fMet'); if (fm) fm.oninput = () => { const q = fm.value.toLowerCase(); for (const x of $('metGrid').children) x.classList.toggle('hide', !x.dataset.k.includes(q)); };
+}
+
+// ── Todos os dados ──────────────────────────────────────
+function secTudo(el, uid, dia, t, sn) {
+  const tipos = Object.keys(t).sort();
+  el.innerHTML = `<p class="hint">Tudo o que o app deste cliente enviou para ${brFull(dia)}, sem filtro, e os resumos gerais mais recentes.</p>
+    ${tipos.map((k) => `<details class="card raw" style="margin-top:10px"><summary>${esc(nomeTipo(k))} <span class="chip">${esc(k)}</span></summary><div class="ab" data-k="${esc(k)}"></div></details>`).join('')}
+    ${Object.entries(sn).map(([k, r]) => `<details class="card raw" style="margin-top:10px"><summary>${esc(nomeTipo(k))} <span class="chip">de ${br(r.dia)}</span></summary><div class="ab" data-s="${esc(k)}"></div></details>`).join('')}`;
+  for (const d of el.querySelectorAll('details')) d.ontoggle = () => {
+    const box = d.querySelector('.ab'); if (!d.open || box.dataset.ok) return;
+    box.dataset.ok = '1'; box.innerHTML = arvore(box.dataset.k ? t[box.dataset.k] : sn[box.dataset.s].dados); ativar(box);
+  };
+}
+
+function janela() {
   const fim = S.dia || today(), out = [];
   for (let i = S.periodo - 1; i >= 0; i--) out.push(addDays(fim, -i));
   return out;
-}
-function renderTendencias(uid) {
-  const js = janela(uid);
-  $('tendencias').innerHTML = `
-    <div class="card"><h3>Sono <span>horas por noite</span></h3><svg class="chart" id="gSono"></svg>
-      <div class="legend"><span><i style="background:${C.deep}"></i>Profundo</span><span><i style="background:${C.rem}"></i>REM</span><span><i style="background:${C.light}"></i>Leve</span><span><i style="background:${C.wake}"></i>Acordado</span></div></div>
-    <div class="card"><h3>HRV <span>ms · linha tracejada = normal dele</span></h3><svg class="chart" id="gHrv"></svg></div>
-    <div class="card"><h3>FC de repouso <span>bpm</span></h3><svg class="chart" id="gRhr"></svg></div>
-    <div class="card"><h3>Esforço <span>0 a 21 por dia</span></h3><svg class="chart" id="gEsf"></svg></div>`;
-  desenhar($('gSono'), (w, h) => barras(w, h, js, js.map((d) => ['deep', 'rem', 'light', 'awake'].map((k) => (val(uid, d, 'sono', k) ?? 0) / 60)), [C.deep, C.rem, C.light, C.wake], (v) => `${f1(v)}h`));
-  desenhar($('gHrv'), (w, h) => linha(w, h, js, js.map((d) => val(uid, d, 'hrv', 'rmssd')), C.rec, js.map((d) => val(uid, d, 'hrv', 'base'))));
-  desenhar($('gRhr'), (w, h) => linha(w, h, js, js.map((d) => val(uid, d, 'coracao', 'rhr')), C.hr));
-  desenhar($('gEsf'), (w, h) => barras(w, h, js, js.map((d) => [val(uid, d, 'esforco', 'strain') ?? 0]), [C.ef], (v) => f1(v), 21));
 }
 
 // ── gráficos (SVG desenhado na largura real) ───────────
 const observ = new ResizeObserver((es) => { for (const e of es) e.target._draw?.(); });
 function desenhar(svg, fn) {
+  if (!svg) return;
   svg._draw = () => { const w = svg.clientWidth, h = svg.clientHeight; if (!w) return; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = fn(w, h); };
   observ.observe(svg); svg._draw();
 }
-const M = { l: 34, r: 8, t: 10, b: 22 };
+const M = { l: 40, r: 8, t: 10, b: 22 };
+const fa = (v) => (Math.abs(v) >= 10000 ? `${f0(v / 1000)} mil` : Math.abs(v) >= 1000 ? `${f1(v / 1000)} mil` : null);
+const semDados = (w, h, txt = 'Sem dados') => `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">${txt}</text>`;
 function eixoY(w, h, max, fmt) {
   let s = '';
   for (const f of [0, 0.5, 1]) { const y = M.t + (h - M.t - M.b) * (1 - f); s += `<line x1="${M.l}" x2="${w - M.r}" y1="${y}" y2="${y}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${fmt(max * f)}</text>`; }
@@ -484,85 +906,103 @@ function barras(w, h, js, valores, cores, fmt, maxFixo) {
   });
   return s + eixoX(w, h, js);
 }
-function linha(w, h, js, vals, cor, base) {
-  const todos = [...vals, ...(base || [])].filter((v) => v != null);
-  if (!todos.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem dados no período</text>`;
-  let mn = Math.min(...todos), mx = Math.max(...todos); const pad_ = (mx - mn) * 0.2 || 5; mn = Math.max(0, mn - pad_); mx += pad_;
+function linha(w, h, js, vals, cor, base, decimal) {
+  const todos_ = [...vals, ...(base || [])].filter((v) => v != null);
+  if (!todos_.length) return semDados(w, h, 'Sem dados no período');
+  let mn = Math.min(...todos_), mx = Math.max(...todos_); const pad_ = (mx - mn) * 0.2 || (decimal ? 0.5 : 5); mn = decimal ? mn - pad_ : Math.max(0, mn - pad_); mx += pad_;
+  const fy = decimal ? f1 : f0;
   const n = js.length, ih = h - M.t - M.b, X = (i) => M.l + (w - M.l - M.r) * (i + 0.5) / n, Y = (v) => M.t + ih * (1 - (v - mn) / (mx - mn));
   let s = '';
-  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f, y = Y(v); s += `<line x1="${M.l}" x2="${w - M.r}" y1="${y}" y2="${y}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${f0(v)}</text>`; }
+  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f, y = Y(v); s += `<line x1="${M.l}" x2="${w - M.r}" y1="${y}" y2="${y}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${fy(v)}</text>`; }
   const caminho = (arr) => { let p = '', on = false; arr.forEach((v, i) => { if (v == null) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; on = true; }); return p; };
   if (base) s += `<path d="${caminho(base)}" fill="none" stroke="${C.mu}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
   s += `<path d="${caminho(vals)}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round"/>`;
-  vals.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="${js[i] === S.dia ? 4.5 : 2.6}" fill="${cor}"><title>${br(js[i])}: ${f0(v)}</title></circle>`; });
+  vals.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="${js[i] === S.dia ? 4.5 : 2.6}" fill="${cor}"><title>${br(js[i])}: ${fy(v)}</title></circle>`; });
   return s + eixoX(w, h, js);
 }
-
-// ── o dia escolhido: FC ao longo do dia, fases do sono, zonas, atividades ──
-async function carregarDia(uid, dia) {
-  $('diaCards').innerHTML = `<div class="card"><h3>Frequência cardíaca em ${br(dia)}</h3><svg class="chart tall" id="gFc"></svg></div>
-    <div class="card"><h3>Fases do sono <span>noite que terminou em ${br(dia)}</span></h3><svg class="chart" id="gHyp"></svg><div id="zonas"></div></div>
-    <div class="card" id="cAtiv"><h3>Atividades registradas</h3><div id="ativ" class="mu sm">Carregando…</div></div>`;
-  const { data, error } = await db.from('dados_dia').select('tipo,hr:dados->hr,hyp:dados->hypnogram,sessions:dados->sessions').eq('usuario_id', uid).eq('dia', dia).in('tipo', ['coracao', 'sono', 'linha_do_tempo']);
-  if (S.sel !== uid || S.dia !== dia) return;
-  if (error) { $('ativ').textContent = 'Erro: ' + error.message; return; }
-  const por = Object.fromEntries((data || []).map((r) => [r.tipo, r]));
-  const hr = (por.coracao?.hr || []).filter((p) => p && p.v > 0);
-  desenhar($('gFc'), (w, h) => fcDia(w, h, hr, dia));
-  const hyp = por.sono?.hyp || [];
-  desenhar($('gHyp'), (w, h) => hipnograma(w, h, hyp));
-  const z = S.dados[uid]?.[dia]?.esforco?.zones;
-  $('zonas').innerHTML = z ? `<h3 style="margin-top:14px">Minutos por zona de FC</h3>${['z1', 'z2', 'z3', 'z4', 'z5'].map((k, i) => { const m = num(z[k]) || 0, mx = Math.max(1, ...['z1', 'z2', 'z3', 'z4', 'z5'].map((q) => num(z[q]) || 0)); return `<div class="zrow"><span class="mu">Zona ${i + 1}</span><div class="zbar"><i style="width:${(m / mx) * 100}%;background:${[C.sl, C.st, C.rec, C.ef, C.hr][i]}"></i></div><span>${f0(m)} min</span></div>`; }).join('')}` : '';
-  const ss = (por.linha_do_tempo?.sessions || []).filter((s) => s && typeof s === 'object');
-  $('ativ').innerHTML = ss.length ? `<div class="scroll"><table><thead><tr><th>Atividade</th><th>Início</th><th>Duração</th><th>FC média / máx</th><th>Esforço</th><th>kcal</th></tr></thead><tbody>${ss.map((s) => {
-    const ini = num(s.start_ts ?? s.ts ?? s.start), fim = num(s.end_ts ?? s.end), dur = ini && fim ? (fim - ini) / 60 : null;
-    return `<tr><td>${esc(s.title || s.type || 'Atividade')}</td><td>${clock(ini)}</td><td>${dur ? hm(dur) : '—'}</td><td>${f0(num(s.avg_hr))} / ${f0(num(s.max_hr))}</td><td>${f1(num(s.strain))}</td><td>${f0(num(s.calories))}</td></tr>`;
-  }).join('')}</tbody></table></div>` : 'Nenhuma atividade registrada neste dia.';
+// série no tempo (segundos). op.dia = eixo das 0h às 24h; op.faixa = zonas; op.barras; op.intervalos (t..t2)
+function serieT(w, h, pts, cor, op = {}) {
+  pts = (pts || []).filter((p) => p && p.t != null && p.v != null);
+  if (!pts.length) return semDados(w, h);
+  let t0, t1;
+  if (op.dia) { const [y, m, d] = op.dia.split('-').map(Number); t0 = new Date(y, m - 1, d).getTime() / 1000; t1 = t0 + 86400; }
+  else { t0 = Math.min(...pts.map((p) => p.t)); t1 = Math.max(...pts.map((p) => p.t2 ?? p.t)); if (t1 === t0) t1 = t0 + 60; }
+  const vs = pts.map((p) => p.v), fb = op.faixa?.length ? 8 : 0;
+  const positivo = vs.every((v) => v >= 0);
+  let mn = op.barras || op.intervalos ? 0 : Math.min(...vs), mx = Math.max(...vs); if (mx === mn) mx = mn + 1; if (!op.barras && !op.intervalos) { const pd = (mx - mn) * 0.1; mn -= pd; mx += pd; if (positivo && mn < 0) mn = 0; }
+  const ih = h - M.t - M.b - fb, X = (t) => M.l + (w - M.l - M.r) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), Y = (v) => M.t + ih * (1 - (v - mn) / (mx - mn));
+  const fy = (v) => fa(v) ?? (mx - mn < 5 ? f1(v) : f0(v));
+  let s = '';
+  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f; s += `<line x1="${M.l}" x2="${w - M.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fy(v)}</text>`; }
+  const marcas = 5; for (let i = 0; i <= marcas; i++) { const tt = t0 + (t1 - t0) * i / marcas; s += `<text x="${X(tt)}" y="${h - 6}" text-anchor="${i === 0 ? 'start' : i === marcas ? 'end' : 'middle'}">${op.dia ? `${Math.round(i * 24 / marcas)}h` : clock(tt)}</text>`; }
+  if (op.intervalos) {
+    for (const p of pts) s += `<rect x="${X(p.t)}" y="${Y(p.v)}" width="${Math.max(2, X(p.t2 ?? p.t + 300) - X(p.t))}" height="${M.t + ih - Y(p.v)}" fill="${cor}" opacity=".85" rx="1"><title>${clock(p.t)}–${clock(p.t2)}: ${f0(p.v)}</title></rect>`;
+  } else if (op.barras) {
+    const bw = Math.max(1.5, (w - M.l - M.r) / pts.length * 0.7);
+    for (const p of pts) s += `<rect x="${X(p.t) - bw / 2}" y="${Y(p.v)}" width="${bw}" height="${M.t + ih - Y(p.v)}" fill="${cor}" rx="1"><title>${clock(p.t)}: ${f2(p.v)}</title></rect>`;
+  } else {
+    const dts = pts.slice(1).map((p, i) => p.t - pts[i].t).filter((x) => x > 0).sort((a, b) => a - b);
+    let d = '', prev = null; const gap = Math.max(900, 3 * (dts[Math.floor(dts.length / 2)] || 0));
+    for (const p of pts) { d += `${prev != null && p.t - prev > gap ? 'M' : d ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`; prev = p.t; }
+    s += `<path d="${d}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if (pts.length < 60) for (const p of pts) s += `<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="2.4" fill="${cor}"><title>${clock(p.t)}: ${f2(p.v)}</title></circle>`;
+  }
+  if (fb) { const y = M.t + ih + 4; op.faixa.forEach((p, i) => { const nx = op.faixa[i + 1]?.t ?? p.t + 60; if (p.z > 0) s += `<rect x="${X(p.t)}" y="${y}" width="${Math.max(0.8, X(nx) - X(p.t))}" height="5" fill="${ZC[Math.min(4, p.z - 1)]}"/>`; }); }
+  return s;
 }
 function fcDia(w, h, hr, dia) {
-  if (!hr.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem frequência cardíaca neste dia</text>`;
-  const [y_, m_, d_] = dia.split('-').map(Number), t0 = new Date(y_, m_ - 1, d_).getTime() / 1000;
-  const vs = hr.map((p) => +p.v), mn = Math.max(30, Math.min(...vs) - 5), mx = Math.max(...vs) + 5, ih = h - M.t - M.b;
-  const X = (t) => M.l + (w - M.l - M.r) * Math.min(1, Math.max(0, (t - t0) / 86400)), Y = (v) => M.t + ih * (1 - (v - mn) / (mx - mn));
-  let s = '';
-  for (const f of [0, 0.5, 1]) { const v = mn + (mx - mn) * f; s += `<line x1="${M.l}" x2="${w - M.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.ln}"/><text x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${f0(v)}</text>`; }
-  for (let hh = 0; hh <= 24; hh += 3) s += `<text x="${X(t0 + hh * 3600)}" y="${h - 6}" text-anchor="middle">${hh}h</text>`;
-  let p = '', prev = null;
-  for (const q of hr) { const t = +q.t; p += `${prev != null && t - prev > 900 ? 'M' : p ? 'L' : 'M'}${X(t).toFixed(1)},${Y(+q.v).toFixed(1)}`; prev = t; }
-  const mi = vs.indexOf(Math.max(...vs));
-  return s + `<path d="${p}" fill="none" stroke="${C.hr}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${X(+hr[mi].t)}" cy="${Y(vs[mi])}" r="4" fill="${C.hr}"><title>Máx ${vs[mi]} bpm às ${clock(+hr[mi].t)}</title></circle>`;
+  if (!hr.length) return semDados(w, h, 'Sem frequência cardíaca neste dia');
+  const pts = hr.map((p) => ({ t: secs(p.t), v: +p.v }));
+  return serieT(w, h, pts, C.hr, { dia });
 }
 function hipnograma(w, h, hyp) {
-  if (!hyp.length) return `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">Sem fases do sono nesta noite</text>`;
+  if (!hyp.length) return semDados(w, h, 'Sem fases do sono nesta noite');
   const ord = { wake: 0, awake: 0, rem: 1, light: 2, deep: 3 }, nomes = ['Acordado', 'REM', 'Leve', 'Profundo'], cores = [C.wake, C.rem, C.light, C.deep];
-  const t0 = +hyp[0].t, t1 = +hyp.at(-1).t + 300, L = 74, ih = h - M.t - M.b, rowH = ih / 4;
+  const t0 = secs(hyp[0].t), t1 = secs(hyp.at(-1).t) + 300, L = 74, ih = h - M.t - M.b, rowH = ih / 4;
   const X = (t) => L + (w - L - M.r) * (t - t0) / (t1 - t0);
   let s = nomes.map((n, i) => `<text x="${L - 8}" y="${M.t + rowH * (i + 0.5) + 4}" text-anchor="end">${n}</text><line x1="${L}" x2="${w - M.r}" y1="${M.t + rowH * (i + 0.5)}" y2="${M.t + rowH * (i + 0.5)}" stroke="${C.ln}"/>`).join('');
   hyp.forEach((q, i) => {
-    const k = ord[q.stage] ?? 2, a = +q.t, b = i < hyp.length - 1 ? +hyp[i + 1].t : t1;
-    s += `<rect x="${X(a)}" y="${M.t + rowH * k + rowH * 0.18}" width="${Math.max(1, X(b) - X(a))}" height="${rowH * 0.64}" rx="2" fill="${cores[k]}"/>`;
+    const k = ord[q.stage] ?? 2, a = secs(q.t), b = i < hyp.length - 1 ? secs(hyp[i + 1].t) : t1;
+    s += `<rect x="${X(a)}" y="${M.t + rowH * k + rowH * 0.18}" width="${Math.max(1, X(b) - X(a))}" height="${rowH * 0.64}" rx="2" fill="${cores[k]}"><title>${nomes[k]} ${clock(a)}–${clock(b)}</title></rect>`;
   });
   return s + `<text x="${L}" y="${h - 6}">${clock(t0)}</text><text x="${w - M.r}" y="${h - 6}" text-anchor="end">${clock(t1)}</text>`;
 }
-
-// ── dados completos (tudo que o app mandou, para não faltar nada) ──
-const NOMES_TIPO = { resumo: 'Resumo', sono: 'Sono', coracao: 'Coração', hrv: 'HRV', esforco: 'Esforço', estresse: 'Estresse', passos: 'Passos', respiracao: 'Respiração', linha_do_tempo: 'Linha do tempo', treinos_do_mes: 'Treinos do mês' };
-function fmtValor(v) {
-  if (v == null) return '—';
-  if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('pt-BR') : v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-  if (typeof v === 'boolean') return v ? 'sim' : 'não';
-  if (Array.isArray(v)) return `${v.length} ${v.length === 1 ? 'item' : 'itens'}`;
-  if (typeof v === 'object') return Object.entries(v).filter(([, x]) => x == null || typeof x !== 'object').slice(0, 6).map(([k, x]) => `${k.replace(/_/g, ' ')}: ${fmtValor(x)}`).join(' · ') || `${Object.keys(v).length} campos`;
-  return String(v);
+// noites lado a lado: eixo das 18h às 14h do dia seguinte
+function actograma(w, h, noites) {
+  const ns = noites.filter((n) => n && n.date).slice(0, 30).reverse();
+  if (!ns.length) return semDados(w, h, 'Os horários chegam depois que o cliente atualizar o app');
+  const L = 44, ih = h - M.t - M.b, rh = ih / ns.length, H0 = 18, SP = 20;
+  const X = (hrs) => L + (w - L - M.r) * (hrs / SP);
+  let s = '';
+  for (let k = 0; k <= SP; k += 4) s += `<line x1="${X(k)}" x2="${X(k)}" y1="${M.t}" y2="${M.t + ih}" stroke="${C.ln}"/><text x="${X(k)}" y="${h - 6}" text-anchor="${k === SP ? 'end' : 'middle'}">${(H0 + k) % 24}h</text>`;
+  ns.forEach((n, i) => {
+    const y = M.t + i * rh;
+    if (i % Math.ceil(ns.length / 8) === 0) s += `<text x="${L - 6}" y="${y + rh / 2 + 4}" text-anchor="end">${br(n.date)}</text>`;
+    const on = secs(n.onset_ts), wk = secs(n.wake_ts); if (!on || !wk) return;
+    const [yy, mm, dd] = n.date.split('-').map(Number), ref = new Date(yy, mm - 1, dd - 1, H0).getTime() / 1000;
+    const a = (on - ref) / 3600, b = (wk - ref) / 3600;
+    s += `<rect x="${X(Math.max(0, a))}" y="${y + rh * 0.15}" width="${Math.max(1, X(Math.min(SP, b)) - X(Math.max(0, a)))}" height="${Math.max(2, rh * 0.7)}" rx="2" fill="${C.sl}"><title>${br(n.date)}: ${clock(on)}–${clock(wk)}</title></rect>`;
+  });
+  return s;
 }
-async function carregarRaw(uid, dia) {
-  $('rawBody').innerHTML = '<div class="mu sm">Carregando…</div>';
-  const { data, error } = await db.from('dados_dia').select('tipo,dados').eq('usuario_id', uid).eq('dia', dia);
-  if (error) { $('rawBody').textContent = 'Erro: ' + error.message; return; }
-  $('rawBody').innerHTML = (data || []).map((r) => `<div class="card"><h3>${esc(NOMES_TIPO[r.tipo] || r.tipo)}</h3><div class="kv">${Object.entries(r.dados || {}).map(([k, v]) => `<span>${esc(k.replace(/_/g, ' '))}</span><span>${esc(fmtValor(v))}</span>`).join('')}</div></div>`).join('') || '<div class="mu sm">Nada neste dia.</div>';
+function poincare(w, h, nn) {
+  const mn = Math.min(...nn), mx = Math.max(...nn), lado = Math.min(w - M.l - M.r, h - M.t - M.b), ox = M.l + (w - M.l - M.r - lado) / 2;
+  const P = (v) => (v - mn) / (mx - mn || 1) * lado;
+  let s = `<rect x="${ox}" y="${M.t}" width="${lado}" height="${lado}" fill="none" stroke="${C.ln}"/><line x1="${ox}" y1="${M.t + lado}" x2="${ox + lado}" y2="${M.t}" stroke="${C.ln}" stroke-dasharray="4 4"/>`;
+  s += `<text x="${ox}" y="${h - 6}">${f0(mn)} ms</text><text x="${ox + lado}" y="${h - 6}" text-anchor="end">${f0(mx)} ms</text>`;
+  for (let i = 0; i < nn.length - 1; i++) s += `<circle cx="${(ox + P(nn[i])).toFixed(1)}" cy="${(M.t + lado - P(nn[i + 1])).toFixed(1)}" r="1.3" fill="${C.rec}" opacity=".45"/>`;
+  return s;
+}
+function mapaRota(w, h, pts) {
+  const p = pts.filter((q) => q.lat != null && q.lng != null); if (p.length < 2) return semDados(w, h);
+  const la = p.map((q) => q.lat), lo = p.map((q) => q.lng), k = Math.cos((Math.min(...la) + Math.max(...la)) / 2 * Math.PI / 180);
+  const x0 = Math.min(...lo), x1 = Math.max(...lo), y0 = Math.min(...la), y1 = Math.max(...la);
+  const sc = Math.min((w - 20) / ((x1 - x0) * k || 1e-6), (h - 20) / ((y1 - y0) || 1e-6));
+  const X = (q) => 10 + (q.lng - x0) * k * sc, Y = (q) => h - 10 - (q.lat - y0) * sc;
+  return `<path d="${p.map((q, i) => `${i ? 'L' : 'M'}${X(q).toFixed(1)},${Y(q).toFixed(1)}`).join('')}" fill="none" stroke="${C.ef}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="${X(p[0])}" cy="${Y(p[0])}" r="5" fill="${C.rec}"/><circle cx="${X(p.at(-1))}" cy="${Y(p.at(-1))}" r="5" fill="${C.hr}"/>`;
 }
 
-// ── treinos ────────────────────────────────────────────
+// ── treinos montados pelo especialista ─────────────────
 async function carregarPlanos(uid) {
   const { data, error } = await db.from('planos_treino').select('*').eq('cliente_id', uid).order('dia', { ascending: false }).limit(60);
   if (S.sel !== uid) return;
@@ -595,6 +1035,7 @@ function renderPessoas() {
     <td><select class="sPapel" ${p.id === S.me.id ? 'disabled' : ''}>${Object.entries(PAPEL).map(([k, n]) => `<option value="${k}" ${p.papel === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
     <td><select class="sEsp" ${p.papel !== 'cliente' ? 'disabled' : ''}><option value="">Nenhum</option>${esps.map((e) => `<option value="${esc(e.id)}" ${p.especialista_id === e.id ? 'selected' : ''}>${esc(e.nome || 'Sem nome')}</option>`).join('')}</select></td>
     <td class="mu">${esc(p.dispositivo || '—')}</td>
+    <td class="mu sm">${Object.keys(p.compartilha || {}).filter((k) => p.compartilha[k]).map((k) => EXTRAS[k] || k).join(', ') || '—'}</td>
     <td><button class="bSalvar" disabled>Salvar</button> <span class="ok msg"></span></td></tr>`).join('');
   for (const tr of $('pessoas').querySelectorAll('tr')) {
     const sp = tr.querySelector('.sPapel'), se = tr.querySelector('.sEsp'), bt = tr.querySelector('.bSalvar'), m = tr.querySelector('.msg');
