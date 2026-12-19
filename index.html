@@ -234,6 +234,7 @@ const dataHora = (ts) => { ts = secs(ts); if (!ts) return '—'; const d = new D
 const PAPEL = { admin: 'Administrador', especialista: 'Especialista', cliente: 'Cliente' };
 const C = { rec: '#5FD39A', sl: '#7AA7FF', hr: '#F2846F', ef: '#F4B45F', st: '#62CDBE', mu: '#8C9AA5', ln: '#25303A', deep: '#4C7DD8', light: '#9DBDF2', rem: '#62CDBE', wake: '#F2B66D', tmp: '#E59AC6' };
 const ZC = [C.sl, C.st, C.rec, C.ef, C.hr];
+const ehAdmin = () => S.me?.papel === 'admin';
 
 if (!window.supabase) { $('boot').textContent = 'Não foi possível carregar. Verifique a internet e recarregue a página.'; throw new Error('supabase-js não carregou'); }
 const db = window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
@@ -548,7 +549,7 @@ function renderDetalhe() {
         ${ds.length ? `<button class="ghost" id="dAnt" aria-label="Dia anterior">‹</button><select id="selDia" aria-label="Dia">${ds.slice().reverse().map((d) => `<option value="${d}" ${d === S.dia ? 'selected' : ''}>${brFull(d)}</option>`).join('')}</select><button class="ghost" id="dProx" aria-label="Próximo dia">›</button>` : ''}
       </div>
     </div>
-    <nav class="subnav" aria-label="Áreas">${SECOES.map(([k, n]) => `<button data-s="${k}" aria-pressed="${S.secao === k}">${n}</button>`).join('')}</nav>
+    <nav class="subnav" aria-label="Áreas">${SECOES.filter(([k]) => k !== 'tudo' || ehAdmin()).map(([k, n]) => `<button data-s="${k}" aria-pressed="${S.secao === k}">${n}</button>`).join('')}</nav>
     <div id="secao"></div>
     <div class="card" id="treinos" style="margin-top:12px"><h3>Treinos montados <span>o cliente vê no app</span></h3><div class="plans" id="planos"><div class="mu sm">Carregando…</div></div>
       <form class="pform" id="fPlano">
@@ -598,6 +599,7 @@ async function carregarDia(uid, dia) {
 
 function renderSecao() {
   const d = S.det; if (!d || d.uid !== S.sel) return;
+  if (S.secao === 'tudo' && !ehAdmin()) S.secao = 'geral';
   const el = $('secao');
   const f = { geral: secGeral, sono: secSono, coracao: secCoracao, esforco: secEsforco, estresse: secEstresse, atividade: secAtividade, diario: secDiario, saude: secSaude, analises: secAnalises, tudo: secTudo }[S.secao] || secGeral;
   el.innerHTML = '';
@@ -607,6 +609,7 @@ function renderSecao() {
 const card = (titulo, sub, corpo, extra = '') => `<div class="card sec"${extra}><h3>${titulo}${sub ? ` <span>${sub}</span>` : ''}</h3>${corpo}</div>`;
 const fatos = (arr) => `<div class="facts">${arr.filter((x) => x && x[1] != null && x[1] !== '—').map(([l, v, n]) => `<div class="fact"><div class="l">${esc(l)}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`).join('')}</div>`;
 const todos = (titulo, objs) => {
+  if (!ehAdmin()) return '';
   const ok = objs.filter(([, o]) => o != null);
   if (!ok.length) return '';
   return `<details class="card raw" style="margin-top:12px"><summary>${titulo}</summary>${ok.map(([n, o]) => `<h3 style="margin-top:12px">${esc(n)}</h3>${arvore(o)}`).join('')}</details>`;
@@ -778,7 +781,7 @@ async function abrirTreino(uid, tr) {
   let h = '';
   if (forca?.length) h += `<h3>Séries de força</h3>${tabela(forca.map((s) => ({ exercicio: s.exercicio || s.exercise_key, serie: s.set_index, reps: s.reps, carga_kg: s.load_kg, rpe: s.rpe, isometria_s: s.hold_sec, descanso_s: s.rest_sec })), 100)}`;
   if (rota?.pontos?.length) h += `<h3 style="margin-top:12px">Percurso · ${f2((rota.distancia_m || 0) / 1000)} km · ${hm((rota.tempo_em_movimento_s || 0) / 60)} em movimento</h3><svg class="chart tall" id="rota-${esc(id)}"></svg>${rota.parciais_km?.length ? tabela(rota.parciais_km) : ''}`;
-  if (det) { const { series_de_forca: _f, ...resto } = det; h += `<details style="margin-top:10px"><summary class="mu">Todos os campos do treino</summary>${arvore(resto)}</details>`; }
+  if (det && ehAdmin()) { const { series_de_forca: _f, ...resto } = det; h += `<details style="margin-top:10px"><summary class="mu">Todos os campos do treino</summary>${arvore(resto)}</details>`; }
   cel.innerHTML = h; ativar(cel);
   const sv = document.getElementById('rota-' + id); if (sv) desenhar(sv, (w, hh) => mapaRota(w, hh, rota.pontos));
 }
@@ -862,7 +865,7 @@ function secAnalises(el, uid, dia, t, sn) {
 function secTudo(el, uid, dia, t, sn) {
   const tipos = Object.keys(t).sort();
   el.innerHTML = `<p class="hint">Tudo o que o app deste cliente enviou para ${brFull(dia)}, sem filtro, e os resumos gerais mais recentes.</p>
-    ${tipos.map((k) => `<details class="card raw" style="margin-top:10px"><summary>${esc(nomeTipo(k))} <span class="chip">${esc(k)}</span></summary><div class="ab" data-k="${esc(k)}"></div></details>`).join('')}
+    ${tipos.map((k) => `<details class="card raw" style="margin-top:10px"><summary>${esc(nomeTipo(k))}</summary><div class="ab" data-k="${esc(k)}"></div></details>`).join('')}
     ${Object.entries(sn).map(([k, r]) => `<details class="card raw" style="margin-top:10px"><summary>${esc(nomeTipo(k))} <span class="chip">de ${br(r.dia)}</span></summary><div class="ab" data-s="${esc(k)}"></div></details>`).join('')}`;
   for (const d of el.querySelectorAll('details')) d.ontoggle = () => {
     const box = d.querySelector('.ab'); if (!d.open || box.dataset.ok) return;
